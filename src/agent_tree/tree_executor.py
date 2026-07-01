@@ -2,26 +2,29 @@ from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessageChunk, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
+from .events import (
+    DelegationEvent,
+    NodeStatusEvent,
+    StreamEvent,
+    ThinkingEvent,
+    TokenEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
 from .tree_agent import _DEFAULT_LEAF_MODEL, _resolve_model, create_tree_agent
 from .tree_node import TreeNode
 
 
-@dataclass
-class NodeEvent:
-    node_path: tuple[int, ...]
-    status: Literal["pending", "running", "done", "error"]
-    description: str = ""
-    result: str | None = None
-    elapsed: float | None = None
-    error: str | None = None
+# Backwards-compat: existing tests import NodeEvent from this module.
+NodeEvent = NodeStatusEvent
 
 
 class TreeExecutor:
@@ -39,10 +42,12 @@ class TreeExecutor:
         tools: list[BaseTool] | None = None,
         backend: BackendProtocol | None = None,
         max_depth: int = 3,
-        event_queue: asyncio.Queue[NodeEvent] | None = None,
+        event_queue: asyncio.Queue[StreamEvent] | None = None,
     ) -> None:
         self.model = _resolve_model(model)
-        self.leaf_model = _resolve_model(leaf_model if leaf_model is not None else _DEFAULT_LEAF_MODEL)
+        self.leaf_model = _resolve_model(
+            leaf_model if leaf_model is not None else _DEFAULT_LEAF_MODEL
+        )
         self.tools = tools or []
         self.backend = backend
         self.max_depth = max_depth
@@ -57,7 +62,7 @@ class TreeExecutor:
     # ------------------------------------------------------------------
 
     async def _execute_node(self, node: TreeNode, remaining_depth: int) -> str:
-        await self._emit(NodeEvent(
+        await self._emit(NodeStatusEvent(
             node_path=node.node_path,
             status="running",
             description=node.description,
@@ -67,7 +72,6 @@ class TreeExecutor:
             if node.is_leaf():
                 result = await self._run_leaf(node, remaining_depth)
             else:
-                # Execute all children in parallel, then summarize
                 child_results = await asyncio.gather(
                     *[
                         self._execute_node(child, remaining_depth - 1)
@@ -77,7 +81,7 @@ class TreeExecutor:
                 result = await self._summarize(node.description, list(child_results))
 
             elapsed = time.monotonic() - start
-            await self._emit(NodeEvent(
+            await self._emit(NodeStatusEvent(
                 node_path=node.node_path,
                 status="done",
                 description=node.description,
@@ -88,7 +92,7 @@ class TreeExecutor:
 
         except Exception as exc:
             elapsed = time.monotonic() - start
-            await self._emit(NodeEvent(
+            await self._emit(NodeStatusEvent(
                 node_path=node.node_path,
                 status="error",
                 description=node.description,
@@ -98,7 +102,6 @@ class TreeExecutor:
             raise
 
     async def _run_leaf(self, node: TreeNode, remaining_depth: int) -> str:
-        # Leaf nodes use leaf_model for actual task execution
         agent = create_tree_agent(
             self.leaf_model,
             leaf_model=self.leaf_model,
@@ -106,8 +109,7 @@ class TreeExecutor:
             backend=self.backend,
             max_depth=remaining_depth,
         )
-        state = await agent.ainvoke({"messages": [HumanMessage(content=node.description)]})
-        return self._extract_text(state)
+        return await self._stream_agent(node.node_path, agent, node.description)
 
     async def _summarize(self, parent_task: str, child_results: list[str]) -> str:
         numbered = "\n\n".join(
@@ -118,7 +120,6 @@ class TreeExecutor:
             f"Results from sub-tasks:\n{numbered}\n\n"
             "Write a concise, comprehensive summary that integrates all findings."
         )
-        # Synthesis uses root model (smarter, better at integration)
         agent = create_tree_agent(
             self.model,
             leaf_model=self.leaf_model,
@@ -126,8 +127,97 @@ class TreeExecutor:
             backend=self.backend,
             max_depth=1,
         )
-        state = await agent.ainvoke({"messages": [HumanMessage(content=prompt)]})
-        return self._extract_text(state)
+        return await self._stream_agent((), agent, prompt)
+
+    async def _stream_agent(
+        self, node_path: tuple[int, ...], agent, prompt: str
+    ) -> str:
+        """Run agent with streaming, emit StreamEvents, return final text."""
+        final_text = ""
+        async for chunk in agent.astream(
+            {"messages": [HumanMessage(content=prompt)]},
+            stream_mode="messages",
+        ):
+            msg, metadata = chunk
+            final_text = self._dispatch_chunk(node_path, (msg, metadata), {}, final_text)
+        return final_text or "(no result)"
+
+    def _dispatch_chunk(
+        self,
+        node_path: tuple[int, ...],
+        chunk: tuple,
+        ctx: dict,
+        final_text: str = "",
+    ) -> str:
+        """Parse one streamed chunk and emit StreamEvents.
+
+        chunk is (msg, metadata). ctx may carry 'pending_child_path' for
+        DelegationEvent child_path binding (used by future task-tool integration;
+        currently _execute_node emits DelegationEvent directly before recursion).
+
+        Returns updated final_text accumulator.
+        """
+        msg, _metadata = chunk
+        if isinstance(msg, AIMessageChunk):
+            final_text = self._parse_ai_chunk(node_path, msg, ctx, final_text)
+        elif isinstance(msg, ToolMessage):
+            self._emit(ToolResultEvent(
+                node_path=node_path,
+                call_id=msg.tool_call_id,
+                result_preview=str(msg.content)[:200],
+                is_error=False,
+            ))
+        return final_text
+
+    def _parse_ai_chunk(
+        self,
+        node_path: tuple[int, ...],
+        msg: AIMessageChunk,
+        ctx: dict,
+        final_text: str,
+    ) -> str:
+        # 1. Thinking / reasoning content
+        reasoning = msg.additional_kwargs.get("reasoning_content")
+        if reasoning:
+            self._emit(ThinkingEvent(node_path=node_path, text=str(reasoning)))
+
+        # 2. Token content
+        if msg.content:
+            self._emit(TokenEvent(node_path=node_path, text=str(msg.content)))
+            final_text += str(msg.content)
+
+        # 3. Tool calls (only when name is present — args arrive incrementally)
+        for tc in msg.tool_calls or []:
+            name = tc.get("name") or ""
+            if not name:
+                continue
+            args = tc.get("args") or {}
+            args_preview = self._format_args_preview(args)
+            call_id = tc.get("id") or ""
+            self._emit(ToolCallEvent(
+                node_path=node_path,
+                tool_name=name,
+                args_preview=args_preview,
+                call_id=call_id,
+            ))
+            if name == "task":
+                child_path = ctx.get("pending_child_path", ())
+                desc = str(args.get("description", "")) if isinstance(args, dict) else ""
+                self._emit(DelegationEvent(
+                    node_path=node_path,
+                    child_path=child_path,
+                    description=desc,
+                ))
+        return final_text
+
+    @staticmethod
+    def _format_args_preview(args) -> str:
+        if isinstance(args, dict):
+            if not args:
+                return ""
+            first_val = next(iter(args.values()))
+            return str(first_val)[:100]
+        return str(args)[:100]
 
     @staticmethod
     def _extract_text(state: dict) -> str:
@@ -138,6 +228,6 @@ class TreeExecutor:
                 return content
         return "(no result)"
 
-    async def _emit(self, event: NodeEvent) -> None:
+    async def _emit(self, event: StreamEvent) -> None:
         if self.event_queue is not None:
             await self.event_queue.put(event)
