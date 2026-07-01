@@ -36,6 +36,10 @@ class EventRouter:
         for cb in list(self._listeners):
             cb(event)
 
+    def put_nowait(self, event: StreamEvent) -> None:
+        """Sync queue-compatible interface for TreeExecutor._emit."""
+        self.publish(event)
+
     def set_focus(self, path: tuple[int, ...]) -> None:
         """Manually pin focus to a node; disables auto-follow."""
         self._auto_follow = False

@@ -136,26 +136,25 @@ class TreeExecutor:
             {"messages": [HumanMessage(content=prompt)]},
             stream_mode="messages",
         ):
-            msg, metadata = chunk
-            final_text = self._dispatch_chunk(node_path, (msg, metadata), {}, final_text)
+            msg, _metadata = chunk
+            final_text = self._dispatch_chunk(node_path, msg, {}, final_text)
         return final_text or "(no result)"
 
     def _dispatch_chunk(
         self,
         node_path: tuple[int, ...],
-        chunk: tuple,
+        msg,
         ctx: dict,
         final_text: str = "",
     ) -> str:
         """Parse one streamed chunk and emit StreamEvents.
 
         chunk is (msg, metadata). ctx may carry 'pending_child_path' for
-        DelegationEvent child_path binding (used by future task-tool integration;
-        currently _execute_node emits DelegationEvent directly before recursion).
+        DelegationEvent child_path binding. In free-mode (agent autonomously
+        calls task tool), ctx is {} so child_path defaults to ().
 
         Returns updated final_text accumulator.
         """
-        msg, _metadata = chunk
         if isinstance(msg, AIMessageChunk):
             final_text = self._parse_ai_chunk(node_path, msg, ctx, final_text)
         elif isinstance(msg, ToolMessage):
@@ -216,15 +215,6 @@ class TreeExecutor:
             first_val = next(iter(args.values()))
             return str(first_val)[:100]
         return str(args)[:100]
-
-    @staticmethod
-    def _extract_text(state: dict) -> str:
-        for msg in reversed(state.get("messages", [])):
-            content = getattr(msg, "content", None)
-            tool_calls = getattr(msg, "tool_calls", None)
-            if content and isinstance(content, str) and not tool_calls:
-                return content
-        return "(no result)"
 
     def _emit(self, event: StreamEvent) -> None:
         if self.event_queue is not None:
