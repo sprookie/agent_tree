@@ -15,6 +15,7 @@ class NodeStatusEvent:
     node_path: tuple[int, ...]
     status: Literal["pending", "running", "done", "error"]
     description: str = ""
+    result: str | None = None
     elapsed: float | None = None
     error: str | None = None
 
@@ -46,7 +47,7 @@ class ToolResultEvent:
 
 @dataclass
 class ThinkingEvent:
-    """DeepSeek reasoner reasoning_content incremental block."""
+    """Model reasoning/thinking content incremental block."""
     node_path: tuple[int, ...]
     text: str
 

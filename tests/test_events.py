@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from agent_tree.events import (
     NodeStatusEvent,
     TokenEvent,
@@ -78,3 +76,12 @@ def test_stream_event_union_accepts_all():
         DelegationEvent(node_path=(), child_path=(0,), description="d"),
     ]
     assert len(events) == 6
+
+
+def test_node_status_event_has_result_field():
+    """Backwards-compat: original NodeEvent had a result field for done events."""
+    ev = NodeStatusEvent(node_path=(), status="done", result="final summary")
+    assert ev.result == "final summary"
+    # Also verify alias works with result
+    ev2 = NodeEvent(node_path=(), status="done", result="x")
+    assert ev2.result == "x"
