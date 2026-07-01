@@ -5,7 +5,6 @@ import pytest
 from agent_tree.events import (
     NodeStatusEvent,
     TokenEvent,
-    ToolCallEvent,
 )
 from agent_tree.tui.router import EventRouter
 
@@ -97,4 +96,23 @@ def test_reset_clears_all():
     r.reset()
     assert r.get_history((0,)) == []
     assert r.get_focus() == ()
-    assert r._auto_follow is True
+    assert r.auto_follow is True
+
+
+def test_remove_listener_not_registered_is_noop():
+    r = EventRouter()
+    def cb(ev): pass
+    # Should not raise even though never added
+    r.remove_listener(cb)
+    # Verify normal operation still works
+    r.add_listener(cb)
+    r.remove_listener(cb)
+
+
+def test_auto_follow_property_reflects_state():
+    r = EventRouter()
+    assert r.auto_follow is True
+    r.set_focus((0,))
+    assert r.auto_follow is False
+    r.enable_auto_follow()
+    assert r.auto_follow is True
