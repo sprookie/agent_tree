@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass
-from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from langchain_core.language_models import BaseChatModel
@@ -62,7 +60,7 @@ class TreeExecutor:
     # ------------------------------------------------------------------
 
     async def _execute_node(self, node: TreeNode, remaining_depth: int) -> str:
-        await self._emit(NodeStatusEvent(
+        self._emit(NodeStatusEvent(
             node_path=node.node_path,
             status="running",
             description=node.description,
@@ -81,7 +79,7 @@ class TreeExecutor:
                 result = await self._summarize(node.description, list(child_results))
 
             elapsed = time.monotonic() - start
-            await self._emit(NodeStatusEvent(
+            self._emit(NodeStatusEvent(
                 node_path=node.node_path,
                 status="done",
                 description=node.description,
@@ -92,7 +90,7 @@ class TreeExecutor:
 
         except Exception as exc:
             elapsed = time.monotonic() - start
-            await self._emit(NodeStatusEvent(
+            self._emit(NodeStatusEvent(
                 node_path=node.node_path,
                 status="error",
                 description=node.description,
@@ -228,6 +226,6 @@ class TreeExecutor:
                 return content
         return "(no result)"
 
-    async def _emit(self, event: StreamEvent) -> None:
+    def _emit(self, event: StreamEvent) -> None:
         if self.event_queue is not None:
-            await self.event_queue.put(event)
+            self.event_queue.put_nowait(event)
