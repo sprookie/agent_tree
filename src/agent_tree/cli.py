@@ -10,7 +10,16 @@ from dotenv import find_dotenv, load_dotenv
 # Search parent directories for .env (works regardless of install location)
 load_dotenv(find_dotenv(usecwd=True), override=False)
 
-from .tree_executor import NodeEvent, TreeExecutor
+from .events import (
+    DelegationEvent,
+    NodeStatusEvent,
+    StreamEvent,
+    ThinkingEvent,
+    TokenEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
+from .tree_executor import TreeExecutor
 from .tree_parser import TreeParser
 from .tui.app import TreeApp
 
@@ -68,13 +77,13 @@ async def _run_cli(task: str, model: str, leaf_model: str, max_depth: int) -> No
 
     tree = TreeParser().parse(task)
 
-    queue: asyncio.Queue[NodeEvent] = asyncio.Queue()
+    queue: asyncio.Queue[StreamEvent] = asyncio.Queue()
     executor = TreeExecutor(model, leaf_model=leaf_model, max_depth=max_depth, event_queue=queue)
 
     # Drain events concurrently while executor runs
     async def _drain() -> None:
         while True:
-            event: NodeEvent = await queue.get()
+            event: StreamEvent = await queue.get()
             _print_event(event)
 
     drain_task = asyncio.create_task(_drain())
@@ -99,10 +108,25 @@ async def _run_cli(task: str, model: str, leaf_model: str, max_depth: int) -> No
     print(result)
 
 
-def _print_event(evt: NodeEvent) -> None:
+def _print_event(evt: StreamEvent) -> None:
     path = ".".join(str(i) for i in evt.node_path) or "root"
-    icon = {"running": "◷", "done": "✓", "error": "✗", "pending": "○"}[evt.status]
-    desc = evt.description[:60]
-    timing = f" ({evt.elapsed:.1f}s)" if evt.elapsed else ""
-    err = f"  ← {evt.error}" if evt.error else ""
-    print(f"  {icon} [{path}] {desc}{timing}{err}")
+    if isinstance(evt, NodeStatusEvent):
+        icon = {"running": "◷", "done": "✓", "error": "✗", "pending": "○"}[evt.status]
+        desc = evt.description[:60]
+        timing = f" ({evt.elapsed:.1f}s)" if evt.elapsed else ""
+        err = f"  ← {evt.error}" if evt.error else ""
+        print(f"  {icon} [{path}] {desc}{timing}{err}")
+    elif isinstance(evt, TokenEvent):
+        print(f"    tok[{path}]: {evt.text[:50]!r}", end="", flush=True)
+    elif isinstance(evt, ToolCallEvent):
+        print(f"    → [{path}] {evt.tool_name}({evt.args_preview[:40]})")
+    elif isinstance(evt, ToolResultEvent):
+        print(f"    ← [{path}] {evt.result_preview[:40]}")
+    elif isinstance(evt, ThinkingEvent):
+        print(f"    (thinking[{path}]: {evt.text[:40]}...)")
+    elif isinstance(evt, DelegationEvent):
+        print(f"    → [{path}] delegate to {evt.child_path}: {evt.description[:40]}")
+
+
+if __name__ == "__main__":
+    main()
