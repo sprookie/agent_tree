@@ -175,3 +175,47 @@ async def test_clear_resets_content():
         fs.clear()
         await pilot.pause(0.1)
         assert fs.get_text() == "" or fs.get_text().strip() == ""
+
+
+@pytest.mark.asyncio
+async def test_token_text_preserved_between_thinking_blocks():
+    """Token text between two thinking blocks must not be lost on rebuild."""
+    from textual.app import App, ComposeResult
+
+    class _App(App):
+        def compose(self) -> ComposeResult:
+            yield FocusStreamView()
+
+    async with _App().run_test(headless=True, size=(80, 20)) as pilot:
+        fs = pilot.app.query_one(FocusStreamView)
+        fs.render_event(ThinkingEvent(node_path=(), text="first thought"))
+        fs.render_event(TokenEvent(node_path=(), text="Now I will act"))
+        fs.render_event(ThinkingEvent(node_path=(), text="second thought"))
+        await pilot.pause(0.1)
+        content = fs.get_text()
+        assert "Now I will act" in content
+        assert "first thought" not in content
+        assert "second thought" not in content
+
+
+@pytest.mark.asyncio
+async def test_multiple_thinking_blocks_expand_independently():
+    """Expanding one thinking block doesn't duplicate another's content."""
+    from textual.app import App, ComposeResult
+
+    class _App(App):
+        def compose(self) -> ComposeResult:
+            yield FocusStreamView()
+
+    async with _App().run_test(headless=True, size=(80, 20)) as pilot:
+        fs = pilot.app.query_one(FocusStreamView)
+        fs.render_event(ThinkingEvent(node_path=(), text="block1 reasoning"))
+        fs.render_event(TokenEvent(node_path=(), text="middle text"))
+        fs.render_event(ThinkingEvent(node_path=(), text="block2 reasoning"))
+        fs.expand_last_thinking()
+        await pilot.pause(0.1)
+        content = fs.get_text()
+        assert "block2 reasoning" in content
+        assert "block1 reasoning" not in content
+        assert content.count("block2 reasoning") == 1
+        assert "middle text" in content

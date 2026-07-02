@@ -19,6 +19,12 @@ from ...events import (
 
 
 @dataclass
+class _TokenSegment:
+    """Accumulated token text — appended to incrementally."""
+    text: str = ""
+
+
+@dataclass
 class _ThinkingBlock:
     """A collapsible thinking section in the stream."""
     text: str = ""
@@ -28,9 +34,12 @@ class _ThinkingBlock:
 class FocusStreamView(Widget):
     """Renders the focus node's streamed events (model text, tools, thinking).
 
-    Token events append incrementally; tool/thinking/delegation events render
-    as formatted lines. Thinking blocks are collapsed by default and can be
-    expanded via ``expand_last_thinking()``.
+    Uses a structured segment list as source of truth. Token events append
+    to the current token segment; thinking events accumulate into a thinking
+    block; other events flush the current token segment and render as
+    standalone lines. The display is rebuilt from segments on each refresh.
+    Thinking blocks are collapsed by default and can be expanded via
+    ``expand_last_thinking()``.
     """
 
     DEFAULT_CSS = """
@@ -44,74 +53,41 @@ class FocusStreamView(Widget):
 
     def __init__(self) -> None:
         super().__init__()
-        self._text: Text = Text()
-        self._thinking_blocks: list[_ThinkingBlock] = []
+        self._segments: list = []
+        self._current_token: _TokenSegment | None = None
         self._current_thinking: _ThinkingBlock | None = None
 
     def compose(self) -> ComposeResult:
         yield Static(Text("(focus node stream — waiting…)", style="dim"), id="focus-content")
 
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
-
     def render_event(self, event: StreamEvent) -> None:
         """Append one event to the stream display."""
-        # Close any open thinking block when a non-thinking event arrives
-        if not isinstance(event, ThinkingEvent) and self._current_thinking is not None:
-            self._thinking_blocks.append(self._current_thinking)
-            self._current_thinking = None
-
-        if isinstance(event, TokenEvent):
-            self._text.append(event.text)
-        elif isinstance(event, ToolCallEvent):
-            self._append_line(Text())
-            line = Text("→ ", style="yellow")
-            line.append(event.tool_name, style="yellow bold")
-            if event.args_preview:
-                line.append(f"({event.args_preview})")
-            self._text.append(line)
-            self._text.append("\n")
-        elif isinstance(event, ToolResultEvent):
-            self._append_line(Text())
-            style = "red" if event.is_error else "dim"
-            line = Text("← ", style=style)
-            line.append(event.result_preview, style=style)
-            self._text.append(line)
-            self._text.append("\n")
-        elif isinstance(event, ThinkingEvent):
+        if isinstance(event, ThinkingEvent):
+            self._flush_token()
             if self._current_thinking is None:
                 self._current_thinking = _ThinkingBlock()
-                # Append a fresh block placeholder to the text immediately
-                self._append_line(Text())
-                self._text.append(self._thinking_header(self._current_thinking))
-                self._text.append("\n")
             self._current_thinking.text += event.text
-            # If the current block is expanded, stream its content live too
-            if self._current_thinking.expanded:
-                self._text.append(Text(event.text, style="dim italic"))
-        elif isinstance(event, DelegationEvent):
-            self._append_line(Text())
-            line = Text("→ 派发到 ", style="blue bold")
-            line.append(f"L{len(event.child_path)}{event.child_path}", style="blue bold")
-            line.append(f": {event.description}", style="blue")
-            self._text.append(line)
-            self._text.append("\n")
-        elif isinstance(event, NodeStatusEvent):
-            if event.status in ("done", "error"):
-                self._append_line(Text())
-                if event.status == "done":
-                    timing = f" [{event.elapsed:.1f}s]" if event.elapsed else ""
-                    self._text.append(Text(f"✓ done{timing}\n", style="green"))
-                else:
-                    err = f" ← {event.error}" if event.error else ""
-                    self._text.append(Text(f"✗ error{err}\n", style="red"))
-
-        if isinstance(event, ThinkingEvent):
-            # Re-render so the (collapsed) header line-count reflects new text
-            self._rebuild()
         else:
-            self._refresh()
+            if self._current_thinking is not None:
+                self._segments.append(self._current_thinking)
+                self._current_thinking = None
+            self._flush_token()
+
+            if isinstance(event, TokenEvent):
+                if self._current_token is None:
+                    self._current_token = _TokenSegment()
+                self._current_token.text += event.text
+            elif isinstance(event, ToolCallEvent):
+                self._add_line(self._render_tool_call(event))
+            elif isinstance(event, ToolResultEvent):
+                self._add_line(self._render_tool_result(event))
+            elif isinstance(event, DelegationEvent):
+                self._add_line(self._render_delegation(event))
+            elif isinstance(event, NodeStatusEvent):
+                if event.status in ("done", "error"):
+                    self._add_line(self._render_status(event))
+
+        self._refresh()
 
     def replay_history(self, events: list[StreamEvent]) -> None:
         """Replace content with a replay of historical events (focus switch)."""
@@ -120,8 +96,8 @@ class FocusStreamView(Widget):
             self.render_event(ev)
 
     def clear(self) -> None:
-        self._text = Text()
-        self._thinking_blocks = []
+        self._segments = []
+        self._current_token = None
         self._current_thinking = None
         try:
             self.query_one("#focus-content", Static).update(Text(""))
@@ -130,76 +106,87 @@ class FocusStreamView(Widget):
 
     def expand_last_thinking(self) -> None:
         """Toggle expansion of the most recent thinking block."""
-        target = self._current_thinking if self._current_thinking is not None else (
-            self._thinking_blocks[-1] if self._thinking_blocks else None
-        )
-        if target is None:
-            return
-        target.expanded = not target.expanded
-        self._rebuild()
+        if self._current_thinking is not None:
+            self._segments.append(self._current_thinking)
+            self._current_thinking = None
+            self._flush_token()
+        for seg in reversed(self._segments):
+            if isinstance(seg, _ThinkingBlock):
+                seg.expanded = not seg.expanded
+                self._refresh()
+                return
 
     def get_text(self) -> str:
         """Return current rendered text as a string (for tests)."""
-        return str(self._text)
+        return str(self._build_text())
 
-    # ------------------------------------------------------------------
-    # Internal
-    # ------------------------------------------------------------------
+    def _flush_token(self) -> None:
+        if self._current_token is not None and self._current_token.text:
+            self._segments.append(self._current_token)
+        self._current_token = None
 
-    @staticmethod
-    def _thinking_header(blk: _ThinkingBlock) -> Text:
+    def _add_line(self, line: Text) -> None:
+        self._segments.append(line)
+
+    def _render_tool_call(self, event: ToolCallEvent) -> Text:
+        line = Text("→ ", style="yellow")
+        line.append(event.tool_name, style="yellow bold")
+        if event.args_preview:
+            line.append(f"({event.args_preview})")
+        line.append("\n")
+        return line
+
+    def _render_tool_result(self, event: ToolResultEvent) -> Text:
+        style = "red" if event.is_error else "dim"
+        line = Text("← ", style=style)
+        line.append(event.result_preview, style=style)
+        line.append("\n")
+        return line
+
+    def _render_delegation(self, event: DelegationEvent) -> Text:
+        line = Text("→ 派发到 ", style="blue bold")
+        line.append(f"L{len(event.child_path)}{event.child_path}", style="blue bold")
+        line.append(f": {event.description}", style="blue")
+        line.append("\n")
+        return line
+
+    def _render_status(self, event: NodeStatusEvent) -> Text:
+        if event.status == "done":
+            timing = f" [{event.elapsed:.1f}s]" if event.elapsed else ""
+            return Text(f"✓ done{timing}\n", style="green")
+        else:
+            err = f" ← {event.error}" if event.error else ""
+            return Text(f"✗ error{err}\n", style="red")
+
+    def _render_thinking(self, blk: _ThinkingBlock) -> Text:
         n_lines = blk.text.count("\n") + 1
         marker = "▾" if blk.expanded else "▸"
-        return Text(f"[{marker} thinking: {n_lines} lines]", style="dim italic")
+        header = Text(f"[{marker} thinking: {n_lines} lines]\n", style="dim italic")
+        if blk.expanded:
+            header.append(Text(blk.text, style="dim italic"))
+            header.append("\n")
+        return header
 
-    def _append_line(self, t: Text) -> None:
-        """Ensure we start on a new line before a block event."""
-        if self._text.plain and not self._text.plain.endswith("\n"):
-            self._text.append("\n")
-
-    def _rebuild(self) -> None:
-        """Rebuild ``_text`` from accumulated token state and thinking blocks.
-
-        Token text is appended into ``_text`` as it streams and is not stored
-        separately; we preserve the existing pre-block text and rewrite only
-        the trailing thinking headers/contents each rebuild.
-        """
-        # Find the cut point: text up to the last "[... thinking: ...]" header
-        # that we (re)generated. We track this by rebuilding from the marker
-        # inserted when the first thinking block opened.
-        plain = self._text.plain
-        marker = "▸ thinking"
-        down_marker = "▾ thinking"
-        idx = plain.find(marker)
-        if idx == -1:
-            idx = plain.find(down_marker)
-        if idx == -1:
-            # No thinking header present yet — nothing to rebuild
-            self._refresh()
-            return
-        # Cut back to the line before the first thinking header
-        cut = plain.rfind("\n", 0, idx)
-        if cut == -1:
-            cut = 0
-        else:
-            cut += 1
-        # Truncate _text to the cut point
-        self._text = Text(plain[:cut])
-        blocks = list(self._thinking_blocks)
+    def _build_text(self) -> Text:
+        """Build the full display Text from all segments."""
+        out = Text()
+        segments = list(self._segments)
         if self._current_thinking is not None:
-            blocks.append(self._current_thinking)
-        for i, blk in enumerate(blocks):
-            self._append_line(Text())
-            self._text.append(self._thinking_header(blk))
-            self._text.append("\n")
-            if blk.expanded:
-                self._text.append(Text(blk.text, style="dim italic"))
-                if not blk.text.endswith("\n"):
-                    self._text.append("\n")
-        self._refresh()
+            segments.append(self._current_thinking)
+        if self._current_token is not None and self._current_token.text:
+            segments.append(self._current_token)
+
+        for seg in segments:
+            if isinstance(seg, _TokenSegment):
+                out.append(seg.text)
+            elif isinstance(seg, _ThinkingBlock):
+                out.append(self._render_thinking(seg))
+            else:
+                out.append(seg)
+        return out
 
     def _refresh(self) -> None:
         try:
-            self.query_one("#focus-content", Static).update(self._text)
+            self.query_one("#focus-content", Static).update(self._build_text())
         except Exception:
             pass
