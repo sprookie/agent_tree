@@ -98,3 +98,66 @@ async def test_tui_clear_action():
         assert tv._root is None
 
         await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_tree_view_focus_highlight():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        tv.init_tree("root")
+        tv.upsert_node((), "root", "running")
+        tv.upsert_node((0,), "child A", "done", elapsed=1.0)
+        tv.upsert_node((1,), "child B", "running")
+        tv.set_focus_pointer((0,))
+        await pilot.pause(0.1)
+        assert tv._focus_pointer == (0,)
+        tv.set_focus_pointer((1,))
+        await pilot.pause(0.1)
+        assert tv._focus_pointer == (1,)
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_tree_view_focus_navigation_down_arrow():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        tv.init_tree("root")
+        tv.upsert_node((), "root", "done")
+        tv.upsert_node((0,), "child A", "done")
+        tv.upsert_node((1,), "child B", "done")
+        tv.set_focus_pointer(())
+        tv.focus()
+        await pilot.pause(0.1)
+        await pilot.press("down")
+        await pilot.pause(0.1)
+        assert tv._focus_pointer == (0,)
+        await pilot.press("down")
+        await pilot.pause(0.1)
+        assert tv._focus_pointer == (1,)
+        await pilot.press("up")
+        await pilot.pause(0.1)
+        assert tv._focus_pointer == (0,)
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_tree_view_focus_render_shows_marker():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        tv.init_tree("root")
+        tv.upsert_node((), "root", "running")
+        tv.upsert_node((0,), "child A", "done")
+        tv.set_focus_pointer((0,))
+        await pilot.pause(0.1)
+        rendered = str(tv._render_to_text())
+        assert "►" in rendered
+        await pilot.press("ctrl+q")

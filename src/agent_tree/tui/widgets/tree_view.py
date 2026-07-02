@@ -34,6 +34,8 @@ class NodeState:
 class TreeView(Widget):
     """Live tree progress widget with spinner animation for running nodes."""
 
+    can_focus = True
+
     DEFAULT_CSS = """
     TreeView {
         height: 1fr;
@@ -47,6 +49,7 @@ class TreeView(Widget):
         self._root: NodeState | None = None
         self._node_states: dict[tuple[int, ...], NodeState] = {}
         self._tick: int = 0
+        self._focus_pointer: tuple[int, ...] | None = None
 
     def compose(self) -> ComposeResult:
         yield Static(Text("(waiting for task…)", style="dim"), id="tree-content")
@@ -115,6 +118,64 @@ class TreeView(Widget):
         return len(nodes), sum(1 for n in nodes if n.status == "done"), sum(1 for n in nodes if n.status == "error")
 
     # ------------------------------------------------------------------
+    # Focus navigation
+    # ------------------------------------------------------------------
+
+    def set_focus_pointer(self, path: tuple[int, ...] | None) -> None:
+        """Highlight the given node as the focus node (or None to clear)."""
+        self._focus_pointer = path
+        self._refresh_display()
+
+    def get_focus_pointer(self) -> tuple[int, ...] | None:
+        return self._focus_pointer
+
+    def _all_paths_ordered(self) -> list[tuple[int, ...]]:
+        """Return all node paths in display order (root, then depth-first)."""
+        if self._root is None:
+            return []
+        out: list[tuple[int, ...]] = []
+        self._collect_paths(self._root, out)
+        return out
+
+    def _collect_paths(self, node: NodeState, out: list) -> None:
+        out.append(node.node_path)
+        for child in node.children:
+            self._collect_paths(child, out)
+
+    def move_focus(self, direction: int) -> None:
+        """Move focus by +1 (down) or -1 (up) in display order."""
+        paths = self._all_paths_ordered()
+        if not paths:
+            return
+        current = self._focus_pointer
+        if current is None or current not in paths:
+            self._focus_pointer = paths[0]
+            self._refresh_display()
+            return
+        idx = paths.index(current)
+        new_idx = max(0, min(len(paths) - 1, idx + direction))
+        self._focus_pointer = paths[new_idx]
+        self._refresh_display()
+
+    def _render_to_text(self) -> Text:
+        """Render the tree to a Text object (for tests)."""
+        out = Text()
+        if self._root is not None:
+            self._render_node(self._root, out, prefix="", is_last=True)
+        return out
+
+    def on_key(self, event) -> None:
+        """Handle up/down arrow to move focus."""
+        if event.key == "down":
+            self.move_focus(1)
+            event.stop()
+            event.prevent_default()
+        elif event.key == "up":
+            self.move_focus(-1)
+            event.stop()
+            event.prevent_default()
+
+    # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
 
@@ -139,6 +200,9 @@ class TreeView(Widget):
         label = f"L{node.depth}" if node.depth > 0 else "root"
         desc = node.description[:60] + "…" if len(node.description) > 60 else node.description
 
+        is_focus = self._focus_pointer == node.node_path
+        focus_marker = "► " if is_focus else ""
+
         if node.elapsed is not None:
             timing = f" [{node.elapsed:.1f}s]"
         elif node.status == "running":
@@ -147,14 +211,16 @@ class TreeView(Widget):
             timing = ""
 
         if node.depth == 0:
+            out.append(focus_marker, style="yellow bold" if is_focus else "dim")
             out.append(f"{icon_char} ", style=icon_style)
             out.append(desc, style="bold")
             out.append(timing, style="dim")
         else:
             out.append(prefix + connector, style="dim")
+            out.append(focus_marker, style="yellow bold" if is_focus else "dim")
             out.append(f"{icon_char} ", style=icon_style)
             out.append(f"{label} · ", style="dim")
-            out.append(desc)
+            out.append(desc, style="bold" if is_focus else "default")
             out.append(timing, style="dim")
 
         if node.status == "error" and node.error:
