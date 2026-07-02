@@ -161,3 +161,77 @@ async def test_tree_view_focus_render_shows_marker():
         rendered = str(tv._render_to_text())
         assert "►" in rendered
         await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_adapter_routes_token_event_to_focus_stream():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView, FocusStreamView
+    from agent_tree.events import TokenEvent, NodeStatusEvent
+    from agent_tree.tui.router import EventRouter
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        fs = app.query_one(FocusStreamView)
+        router = EventRouter()
+        from agent_tree.tui.adapter import TreeUIAdapter
+        adapter = TreeUIAdapter(tv, fs, router)
+        adapter.start()
+        tv.init_tree("root")
+        router.publish(NodeStatusEvent(node_path=(), status="running", description="root"))
+        router.publish(TokenEvent(node_path=(), text="model output"))
+        await pilot.pause(0.2)
+        assert "model output" in fs.get_text()
+        adapter.stop()
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_adapter_routes_status_event_to_tree_view():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView, FocusStreamView
+    from agent_tree.events import NodeStatusEvent
+    from agent_tree.tui.router import EventRouter
+    from agent_tree.tui.adapter import TreeUIAdapter
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        fs = app.query_one(FocusStreamView)
+        router = EventRouter()
+        adapter = TreeUIAdapter(tv, fs, router)
+        adapter.start()
+        tv.init_tree("root")
+        router.publish(NodeStatusEvent(node_path=(0,), status="running", description="child"))
+        await pilot.pause(0.2)
+        total, _, _ = tv.stats()
+        assert total >= 2
+        adapter.stop()
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_adapter_focus_switch_replays_history():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView, FocusStreamView
+    from agent_tree.events import TokenEvent, NodeStatusEvent
+    from agent_tree.tui.router import EventRouter
+    from agent_tree.tui.adapter import TreeUIAdapter
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        fs = app.query_one(FocusStreamView)
+        router = EventRouter()
+        adapter = TreeUIAdapter(tv, fs, router)
+        adapter.start()
+        tv.init_tree("root")
+        router.publish(NodeStatusEvent(node_path=(0,), status="running", description="A"))
+        router.publish(TokenEvent(node_path=(0,), text="from A"))
+        router.publish(NodeStatusEvent(node_path=(1,), status="running", description="B"))
+        router.publish(TokenEvent(node_path=(1,), text="from B"))
+        await pilot.pause(0.2)
+        assert "from B" in fs.get_text()
+        adapter.set_focus((0,))
+        await pilot.pause(0.2)
+        assert "from A" in fs.get_text()
+        adapter.stop()
+        await pilot.press("ctrl+q")

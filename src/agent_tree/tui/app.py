@@ -12,7 +12,8 @@ from textual.widgets import Footer, Header, Label, Markdown, Static
 from ..tree_executor import TreeExecutor
 from ..tree_parser import TreeParser
 from .adapter import TreeUIAdapter
-from .widgets import TaskInput, TreeView
+from .router import EventRouter
+from .widgets import TaskInput, TreeView, FocusStreamView
 
 
 class TreeApp(App):
@@ -42,6 +43,7 @@ class TreeApp(App):
         self._executor_task: asyncio.Task | None = None
         self._adapter_task: asyncio.Task | None = None
         self._adapter: TreeUIAdapter | None = None
+        self._router: EventRouter | None = None
 
     # ------------------------------------------------------------------
     # Layout
@@ -60,6 +62,7 @@ class TreeApp(App):
                     yield Label(" Final Report", id="output-label")
                     with ScrollableContainer(id="output-scroll"):
                         yield Markdown("", id="output-content")
+                    yield FocusStreamView()
             # Bottom: task input
             with Vertical(id="input-panel"):
                 yield Label(" Task  (Ctrl+Enter to submit · Ctrl+Q to quit)", id="input-label")
@@ -69,7 +72,10 @@ class TreeApp(App):
     def on_mount(self) -> None:
         self.sub_title = f"{self._model} / leaf:{self._leaf_model}  depth={self._max_depth}"
         tree_view = self.query_one(TreeView)
-        self._adapter = TreeUIAdapter(tree_view, self._update_status)
+        focus_stream = self.query_one(FocusStreamView)
+        self._router = EventRouter()
+        self._adapter = TreeUIAdapter(tree_view, focus_stream, self._router)
+        self._adapter.start()
         self.query_one(TaskInput).focus()
 
     # ------------------------------------------------------------------
@@ -113,15 +119,15 @@ class TreeApp(App):
         self.query_one("#output-content", Markdown).update("*Running…*")
         self._update_status("running")
 
-        # Fresh queue for this run
-        self._adapter.reset_queue()
-        self._adapter_task = asyncio.create_task(self._adapter.run())
+        # Fresh router buffers for this run
+        assert self._router is not None
+        self._router.reset()
 
         executor = TreeExecutor(
             self._model,
             leaf_model=self._leaf_model,
             max_depth=self._max_depth,
-            event_queue=self._adapter.queue,
+            event_queue=self._router,
         )
 
         try:
@@ -134,8 +140,6 @@ class TreeApp(App):
                 f"**Error:** {exc}"
             )
             self._update_status(f"error: {exc}")
-        finally:
-            self._adapter.stop()
 
     def _update_status(self, msg: str) -> None:
         try:
