@@ -38,12 +38,38 @@ TreeView {
     scrollbar-gutter: stable;
 }
 
-#output-panel {
+#right-panel {
     width: 1fr;
     layout: vertical;
 }
 
-#output-label {
+#focus-panel {
+    height: 60%;
+    layout: vertical;
+    border-bottom: solid $primary-darken-2;
+}
+
+#focus-label {
+    height: 1;
+    background: $accent-darken-3;
+    color: $text;
+    text-style: bold;
+    padding: 0 1;
+}
+
+FocusStreamView {
+    height: 1fr;
+    padding: 0 1;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+#report-panel {
+    height: 40%;
+    layout: vertical;
+}
+
+#report-label {
     height: 1;
     background: $success-darken-3;
     color: $text;
@@ -51,14 +77,14 @@ TreeView {
     padding: 0 1;
 }
 
-#output-scroll {
+#report-scroll {
     height: 1fr;
     padding: 0 1;
     overflow-y: auto;
     scrollbar-gutter: stable;
 }
 
-#output-content {
+#report-content {
     height: auto;
     padding: 1 0;
 }

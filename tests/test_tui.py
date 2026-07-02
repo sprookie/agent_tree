@@ -12,7 +12,7 @@ async def test_tui_widgets_mount():
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         assert app.query_one(TreeView) is not None
         assert app.query_one(TaskInput) is not None
-        assert app.query_one("#output-content", Markdown) is not None
+        assert app.query_one("#report-content", Markdown) is not None
         await pilot.press("ctrl+q")
 
 
@@ -234,4 +234,53 @@ async def test_adapter_focus_switch_replays_history():
         await pilot.pause(0.2)
         assert "from A" in fs.get_text()
         adapter.stop()
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_app_three_region_layout_mounts():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView, FocusStreamView
+    from textual.widgets import Markdown
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        fs = app.query_one(FocusStreamView)
+        report = app.query_one("#report-content", Markdown)
+        assert tv is not None and fs is not None and report is not None
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_app_ctrl_f_toggles_auto_follow():
+    from agent_tree.tui.app import TreeApp
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        assert app._router.auto_follow is True
+        await pilot.press("ctrl+f")
+        await pilot.pause(0.1)
+        assert app._router.auto_follow is False
+        await pilot.press("ctrl+f")
+        await pilot.pause(0.1)
+        assert app._router.auto_follow is True
+        await pilot.press("ctrl+q")
+
+
+@pytest.mark.asyncio
+async def test_app_clear_resets_all_panels():
+    from agent_tree.tui.app import TreeApp
+    from agent_tree.tui.widgets import TreeView, FocusStreamView
+    from agent_tree.events import TokenEvent
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    async with app.run_test(headless=True, size=(120, 40)) as pilot:
+        tv = app.query_one(TreeView)
+        fs = app.query_one(FocusStreamView)
+        tv.init_tree("root")
+        tv.upsert_node((), "root", "done", elapsed=1.0)
+        fs.render_event(TokenEvent(node_path=(), text="data"))
+        await pilot.pause(0.1)
+        await pilot.press("ctrl+l")
+        await pilot.pause(0.1)
+        assert tv._root is None
+        assert fs.get_text().strip() == ""
         await pilot.press("ctrl+q")
