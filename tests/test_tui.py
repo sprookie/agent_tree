@@ -8,7 +8,7 @@ from textual.widgets import Markdown
 
 @pytest.mark.asyncio
 async def test_tui_widgets_mount():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         assert app.query_one(TreeView) is not None
         assert app.query_one(TaskInput) is not None
@@ -18,7 +18,7 @@ async def test_tui_widgets_mount():
 
 @pytest.mark.asyncio
 async def test_tui_tree_view_nodes():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
 
@@ -38,7 +38,7 @@ async def test_tui_tree_view_nodes():
 
 @pytest.mark.asyncio
 async def test_tui_tree_view_error_state():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
 
@@ -55,7 +55,7 @@ async def test_tui_tree_view_error_state():
 
 @pytest.mark.asyncio
 async def test_tui_spinner_animates():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -71,7 +71,7 @@ async def test_tui_spinner_animates():
 
 @pytest.mark.asyncio
 async def test_tui_reset_clears_tree():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -87,7 +87,7 @@ async def test_tui_reset_clears_tree():
 
 @pytest.mark.asyncio
 async def test_tui_clear_action():
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -104,7 +104,7 @@ async def test_tui_clear_action():
 async def test_tree_view_focus_highlight():
     from agent_tree.tui.app import TreeApp
     from agent_tree.tui.widgets import TreeView
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -124,7 +124,7 @@ async def test_tree_view_focus_highlight():
 async def test_tree_view_focus_navigation_down_arrow():
     from agent_tree.tui.app import TreeApp
     from agent_tree.tui.widgets import TreeView
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -150,7 +150,7 @@ async def test_tree_view_focus_navigation_down_arrow():
 async def test_tree_view_focus_render_shows_marker():
     from agent_tree.tui.app import TreeApp
     from agent_tree.tui.widgets import TreeView
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         tv.init_tree("root")
@@ -169,7 +169,7 @@ async def test_adapter_routes_token_event_to_focus_stream():
     from agent_tree.tui.widgets import TreeView, FocusStreamView
     from agent_tree.events import TokenEvent, NodeStatusEvent
     from agent_tree.tui.router import EventRouter
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         fs = app.query_one(FocusStreamView)
@@ -193,7 +193,7 @@ async def test_adapter_routes_status_event_to_tree_view():
     from agent_tree.events import NodeStatusEvent
     from agent_tree.tui.router import EventRouter
     from agent_tree.tui.adapter import TreeUIAdapter
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         fs = app.query_one(FocusStreamView)
@@ -216,7 +216,7 @@ async def test_adapter_focus_switch_replays_history():
     from agent_tree.events import TokenEvent, NodeStatusEvent
     from agent_tree.tui.router import EventRouter
     from agent_tree.tui.adapter import TreeUIAdapter
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         fs = app.query_one(FocusStreamView)
@@ -242,7 +242,7 @@ async def test_app_three_region_layout_mounts():
     from agent_tree.tui.app import TreeApp
     from agent_tree.tui.widgets import TreeView, FocusStreamView
     from textual.widgets import Markdown
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         fs = app.query_one(FocusStreamView)
@@ -254,7 +254,7 @@ async def test_app_three_region_layout_mounts():
 @pytest.mark.asyncio
 async def test_app_ctrl_f_toggles_auto_follow():
     from agent_tree.tui.app import TreeApp
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         assert app._router.auto_follow is True
         await pilot.press("ctrl+f")
@@ -271,7 +271,7 @@ async def test_app_clear_resets_all_panels():
     from agent_tree.tui.app import TreeApp
     from agent_tree.tui.widgets import TreeView, FocusStreamView
     from agent_tree.events import TokenEvent
-    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3)
+    app = TreeApp(model="openai:deepseek-v4-pro", max_depth=3, show_splash=False)
     async with app.run_test(headless=True, size=(120, 40)) as pilot:
         tv = app.query_one(TreeView)
         fs = app.query_one(FocusStreamView)

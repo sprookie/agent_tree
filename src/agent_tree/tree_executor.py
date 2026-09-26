@@ -70,13 +70,10 @@ class TreeExecutor:
             if node.is_leaf():
                 result = await self._run_leaf(node, remaining_depth)
             else:
-                child_results = await asyncio.gather(
-                    *[
-                        self._execute_node(child, remaining_depth - 1)
-                        for child in node.children
-                    ]
+                child_results = await self._gather_children(node, remaining_depth)
+                result = await self._summarize(
+                    node.description, child_results, node.node_path
                 )
-                result = await self._summarize(node.description, list(child_results))
 
             elapsed = time.monotonic() - start
             self._emit(NodeStatusEvent(
@@ -99,6 +96,38 @@ class TreeExecutor:
             ))
             raise
 
+    async def _gather_children(
+        self, node: TreeNode, remaining_depth: int
+    ) -> list[str]:
+        """Run sibling children in parallel; tolerate partial failures.
+
+        Returns result strings aligned to ``node.children``. A failed child
+        becomes a ``[failed: <error>]`` placeholder so the parent can still
+        synthesise a partial summary from the successful siblings. Only when
+        *every* child fails do we re-raise — there is then nothing left to
+        summarise.
+        """
+        raw = await asyncio.gather(
+            *(
+                self._execute_node(child, remaining_depth - 1)
+                for child in node.children
+            ),
+            return_exceptions=True,
+        )
+        results: list[str] = []
+        failures = 0
+        for child, res in zip(node.children, raw):
+            if isinstance(res, BaseException):
+                failures += 1
+                results.append(f"[failed: {res}]")
+            else:
+                results.append(res)
+        if node.children and failures == len(node.children):
+            raise RuntimeError(
+                f"all {failures} child tasks failed for node {node.node_path}"
+            )
+        return results
+
     async def _run_leaf(self, node: TreeNode, remaining_depth: int) -> str:
         agent = create_tree_agent(
             self.leaf_model,
@@ -109,7 +138,12 @@ class TreeExecutor:
         )
         return await self._stream_agent(node.node_path, agent, node.description)
 
-    async def _summarize(self, parent_task: str, child_results: list[str]) -> str:
+    async def _summarize(
+        self,
+        parent_task: str,
+        child_results: list[str],
+        node_path: tuple[int, ...] = (),
+    ) -> str:
         numbered = "\n\n".join(
             f"Sub-task {i + 1}:\n{r}" for i, r in enumerate(child_results)
         )
@@ -125,19 +159,20 @@ class TreeExecutor:
             backend=self.backend,
             max_depth=1,
         )
-        return await self._stream_agent((), agent, prompt)
+        return await self._stream_agent(node_path, agent, prompt)
 
     async def _stream_agent(
         self, node_path: tuple[int, ...], agent, prompt: str
     ) -> str:
         """Run agent with streaming, emit StreamEvents, return final text."""
         final_text = ""
+        ctx: dict = {}
         async for chunk in agent.astream(
             {"messages": [HumanMessage(content=prompt)]},
             stream_mode="messages",
         ):
             msg, _metadata = chunk
-            final_text = self._dispatch_chunk(node_path, msg, {}, final_text)
+            final_text = self._dispatch_chunk(node_path, msg, ctx, final_text)
         return final_text or "(no result)"
 
     def _dispatch_chunk(
@@ -149,9 +184,10 @@ class TreeExecutor:
     ) -> str:
         """Parse one streamed chunk and emit StreamEvents.
 
-        chunk is (msg, metadata). ctx may carry 'pending_child_path' for
-        DelegationEvent child_path binding. In free-mode (agent autonomously
-        calls task tool), ctx is {} so child_path defaults to ().
+        ``ctx`` is a per-agent-stream dict carried across chunks. It tracks
+        a ``delegation_seq`` counter so successive ``task`` tool calls emit
+        distinct, increasing child paths (``node_path + (0,)``, ``(1,)`` …)
+        instead of all defaulting to an empty path.
 
         Returns updated final_text accumulator.
         """
@@ -162,7 +198,7 @@ class TreeExecutor:
                 node_path=node_path,
                 call_id=msg.tool_call_id,
                 result_preview=str(msg.content)[:200],
-                is_error=False,
+                is_error=getattr(msg, "status", "success") == "error",
             ))
         return final_text
 
@@ -198,7 +234,9 @@ class TreeExecutor:
                 call_id=call_id,
             ))
             if name == "task":
-                child_path = ctx.get("pending_child_path", ())
+                seq = ctx.get("delegation_seq", 0)
+                child_path = node_path + (seq,)
+                ctx["delegation_seq"] = seq + 1
                 desc = str(args.get("description", "")) if isinstance(args, dict) else ""
                 self._emit(DelegationEvent(
                     node_path=node_path,

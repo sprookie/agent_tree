@@ -22,6 +22,7 @@ from .events import (
 from .tree_executor import TreeExecutor
 from .tree_parser import TreeParser
 from .tui.app import TreeApp
+from .tui.themes import DEFAULT_THEME, available_themes
 
 
 def main() -> None:
@@ -35,8 +36,10 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 examples:
-  agent-tree                                          # open TUI
+  agent-tree                                          # open TUI (plan preview before running)
   agent-tree "analyse Linux scheduler"               # CLI one-shot
+  agent-tree --tree-file plan.txt "…"                # load tree from file
+  agent-tree --dry-run --tree-file plan.txt          # print parsed plan only
   agent-tree --max-depth 2 "summarise XYZ"           # limit depth
   agent-tree --leaf-model openai:deepseek-v4-pro "…" # same model for all layers
   agent-tree --tui "any task"                        # force TUI
@@ -62,20 +65,88 @@ examples:
         help=f"Maximum recursion depth (default: {_default_depth})",
     )
     parser.add_argument("--tui", action="store_true", help="Force TUI mode")
+    parser.add_argument(
+        "--tree-file",
+        dest="tree_file",
+        help="Load the task tree from a file (@tree syntax or an indented list)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        dest="dry_run",
+        help="Only parse and print the plan, then exit (no execution)",
+    )
+    parser.add_argument(
+        "--theme",
+        default=os.environ.get("AGENT_TREE_THEME", DEFAULT_THEME),
+        help=f"TUI theme (default: {DEFAULT_THEME}; see --list-themes)",
+    )
+    parser.add_argument(
+        "--list-themes",
+        action="store_true",
+        dest="list_themes",
+        help="List available TUI themes and exit",
+    )
     args = parser.parse_args()
 
-    if args.task and not args.tui:
-        asyncio.run(_run_cli(args.task, args.model, args.leaf_model, args.max_depth))
+    if args.list_themes:
+        print("available themes:")
+        for name in available_themes():
+            marker = " (default)" if name == DEFAULT_THEME else ""
+            print(f"  - {name}{marker}")
+        return
+
+    task_text = args.task
+    if args.tree_file:
+        path = Path(args.tree_file)
+        if not path.is_file():
+            parser.error(f"tree file not found: {path}")
+        task_text = path.read_text(encoding="utf-8")
+
+    if args.dry_run:
+        if not task_text:
+            parser.error("--dry-run requires a task argument or --tree-file")
+        _print_plan(task_text)
+        return
+
+    if task_text and not args.tui:
+        asyncio.run(_run_cli(task_text, args.model, args.leaf_model, args.max_depth))
     else:
-        TreeApp(model=args.model, leaf_model=args.leaf_model, max_depth=args.max_depth).run()
+        TreeApp(
+            model=args.model,
+            leaf_model=args.leaf_model,
+            max_depth=args.max_depth,
+            theme=args.theme,
+        ).run()
+
+
+def _print_plan(text: str) -> None:
+    """打印解析后的计划树（不执行）。"""
+    report = TreeParser().parse_report(text)
+    source = {
+        "explicit": "@tree marker",
+        "list": "auto-detected list",
+        "flat": "plain task (not decomposed)",
+    }[report.source]
+    print(f"[plan] source={source}  {report.summary()}")
+    for warning in report.warnings:
+        print(f"[plan] ! {warning}")
+    print()
+    print(TreeParser.outline(report.tree))
 
 
 async def _run_cli(task: str, model: str, leaf_model: str, max_depth: int) -> None:
     print(f"[agent-tree] model={model}  leaf={leaf_model}  max_depth={max_depth}")
-    print(f"[agent-tree] task: {task[:100]}")
+
+    report = TreeParser().parse_report(task)
+    print(f"[agent-tree] plan: {report.summary()} (source={report.source})")
+    for warning in report.warnings:
+        print(f"[agent-tree] ! {warning}")
+    print()
+    print(TreeParser.outline(report.tree))
     print()
 
-    tree = TreeParser().parse(task)
+    tree = report.tree
 
     queue: asyncio.Queue[StreamEvent] = asyncio.Queue()
     executor = TreeExecutor(model, leaf_model=leaf_model, max_depth=max_depth, event_queue=queue)

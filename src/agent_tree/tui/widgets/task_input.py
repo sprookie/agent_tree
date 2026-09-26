@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.widget import Widget
-from textual.widgets import TextArea
+from textual.widgets import Static, TextArea
+
+from ...tree_parser import ParseReport, TreeParser
 
 _PLACEHOLDER = """\
 @tree
@@ -15,11 +18,14 @@ Analyse the Linux kernel scheduler
       - FIFO/RR implementation\
 """
 
+_SOURCE_LABEL = {"explicit": "@tree 标记", "list": "自动识别列表", "flat": "单任务"}
+
 
 class TaskInput(Widget):
     """Multi-line task input with @tree syntax support.
 
-    Ctrl+Enter submits. Tab inserts 2-space indent.
+    Ctrl+Enter 提交 → 进入计划预览。Tab 插入 2 空格缩进。
+    底部实时显示解析结果（层级 / 节点数 / 缩进提示）。
     """
 
     DEFAULT_CSS = """
@@ -30,9 +36,17 @@ class TaskInput(Widget):
     }
     TaskInput TextArea {
         height: auto;
-        min-height: 6;
+        min-height: 5;
         max-height: 13;
         border: none;
+    }
+    TaskInput #parse-status {
+        height: 1;
+        color: $text-muted;
+        padding: 0 1;
+    }
+    TaskInput #parse-status.warn {
+        color: $warning;
     }
     """
 
@@ -44,11 +58,13 @@ class TaskInput(Widget):
         ta = TextArea(id="task-textarea")
         ta.load_text(_PLACEHOLDER)
         yield ta
+        yield Static("", id="parse-status")
 
     def on_mount(self) -> None:
         # Select all placeholder text so first keystroke replaces it
         ta = self.query_one("#task-textarea", TextArea)
         ta.select_all()
+        self._refresh_status()
 
     def get_text(self) -> str:
         try:
@@ -61,6 +77,50 @@ class TaskInput(Widget):
             self.query_one("#task-textarea", TextArea).clear()
         except Exception:
             pass
+        self._refresh_status()
+
+    # ------------------------------------------------------------------
+    # Live parse feedback (P1)
+    # ------------------------------------------------------------------
+
+    @on(TextArea.Changed)
+    def _on_text_changed(self) -> None:
+        self._refresh_status()
+
+    def parse_report(self) -> ParseReport | None:
+        """当前输入的解析报告（空输入返回 None）。"""
+        text = self.get_text().strip()
+        if not text:
+            return None
+        return TreeParser().parse_report(text)
+
+    def parse_summary(self) -> str:
+        """当前输入的一行解析摘要（供测试/状态栏复用）。"""
+        report = self.parse_report()
+        return self._status_text(report) if report else ""
+
+    @staticmethod
+    def _status_text(report: ParseReport) -> str:
+        label = _SOURCE_LABEL[report.source]
+        if report.is_flat:
+            parts = [f"○ {label} · 未拆解", "提交后可按 D 让 AI 拆解为树"]
+        else:
+            parts = [f"◆ {label} · {report.summary()}", "Ctrl+Enter 预览计划"]
+        for warning in report.warnings[:1]:
+            parts.append(f"⚠ {warning}")
+        return "　·　".join(parts)
+
+    def _refresh_status(self) -> None:
+        try:
+            status = self.query_one("#parse-status", Static)
+        except Exception:
+            return
+        report = self.parse_report()
+        status.update(self._status_text(report) if report else "")
+        if report is not None and report.warnings:
+            status.add_class("warn")
+        else:
+            status.remove_class("warn")
 
     def action_submit(self) -> None:
         self.app.action_submit_task()

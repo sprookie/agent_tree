@@ -16,6 +16,7 @@ from ...events import (
     ToolCallEvent,
     ToolResultEvent,
 )
+from ..themes import get_palette
 
 
 @dataclass
@@ -58,7 +59,14 @@ class FocusStreamView(Widget):
         self._current_thinking: _ThinkingBlock | None = None
 
     def compose(self) -> ComposeResult:
-        yield Static(Text("(focus node stream — waiting…)", style="dim"), id="focus-content")
+        yield Static(
+            Text("(focus node stream — waiting…)", style=self._palette().muted),
+            id="focus-content",
+        )
+
+    def _palette(self):
+        """当前主题的渲染样式表（未挂载时回落默认主题）。"""
+        return get_palette(getattr(self, "app", None))
 
     def render_event(self, event: StreamEvent) -> None:
         """Append one event to the stream display."""
@@ -129,41 +137,46 @@ class FocusStreamView(Widget):
         self._segments.append(line)
 
     def _render_tool_call(self, event: ToolCallEvent) -> Text:
-        line = Text("→ ", style="yellow")
-        line.append(event.tool_name, style="yellow bold")
+        p = self._palette()
+        line = Text("→ ", style=p.tool_call)
+        line.append(event.tool_name, style=p.tool_call)
         if event.args_preview:
-            line.append(f"({event.args_preview})")
+            line.append(f"({event.args_preview})", style=p.muted)
         line.append("\n")
         return line
 
     def _render_tool_result(self, event: ToolResultEvent) -> Text:
-        style = "red" if event.is_error else "dim"
+        p = self._palette()
+        style = p.tool_result_error if event.is_error else p.tool_result_ok
         line = Text("← ", style=style)
         line.append(event.result_preview, style=style)
         line.append("\n")
         return line
 
     def _render_delegation(self, event: DelegationEvent) -> Text:
-        line = Text("→ 派发到 ", style="blue bold")
-        line.append(f"L{len(event.child_path)}{event.child_path}", style="blue bold")
-        line.append(f": {event.description}", style="blue")
+        p = self._palette()
+        line = Text("→ 派发到 ", style=p.delegation)
+        line.append(f"L{len(event.child_path)}{event.child_path}", style=p.delegation)
+        line.append(f": {event.description}", style=p.delegation)
         line.append("\n")
         return line
 
     def _render_status(self, event: NodeStatusEvent) -> Text:
+        p = self._palette()
         if event.status == "done":
             timing = f" [{event.elapsed:.1f}s]" if event.elapsed else ""
-            return Text(f"✓ done{timing}\n", style="green")
+            return Text(f"✓ done{timing}\n", style=p.status_done)
         else:
             err = f" ← {event.error}" if event.error else ""
-            return Text(f"✗ error{err}\n", style="red")
+            return Text(f"✗ error{err}\n", style=p.status_error)
 
     def _render_thinking(self, blk: _ThinkingBlock) -> Text:
+        p = self._palette()
         n_lines = blk.text.count("\n") + 1
         marker = "▾" if blk.expanded else "▸"
-        header = Text(f"[{marker} thinking: {n_lines} lines]\n", style="dim italic")
+        header = Text(f"[{marker} thinking: {n_lines} lines]\n", style=p.thinking)
         if blk.expanded:
-            header.append(Text(blk.text, style="dim italic"))
+            header.append(Text(blk.text, style=p.thinking))
             header.append("\n")
         return header
 

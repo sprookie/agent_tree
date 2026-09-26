@@ -5,16 +5,21 @@ from typing import Literal
 
 from rich.text import Text
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.widget import Widget
 from textual.widgets import Static
 
+from ...tree_node import TreeNode
+from ..themes import get_palette
+
 NodeStatus = Literal["pending", "running", "done", "error"]
 
-_ICON = {
-    "pending": ("○", "dim"),
-    "running": ("◷", "yellow"),
-    "done": ("✓", "green"),
-    "error": ("✗", "red"),
+# 状态图标字符（颜色由主题 palette 决定，见 _status_style）
+_ICON_CHAR = {
+    "pending": "○",
+    "running": "◷",
+    "done": "✓",
+    "error": "✗",
 }
 
 _SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -36,6 +41,13 @@ class TreeView(Widget):
 
     can_focus = True
 
+    # 计划预览模式下的快捷键（由 app 侧动作实现，非计划模式时为 no-op）
+    BINDINGS = [
+        Binding("enter", "app.plan_run", "Run", show=False),
+        Binding("escape", "app.plan_edit", "Back", show=False),
+        Binding("d", "app.plan_decompose", "AI split", show=False),
+    ]
+
     DEFAULT_CSS = """
     TreeView {
         height: 1fr;
@@ -51,8 +63,48 @@ class TreeView(Widget):
         self._tick: int = 0
         self._focus_pointer: tuple[int, ...] | None = None
 
+    # ------------------------------------------------------------------
+    # Theme
+    # ------------------------------------------------------------------
+
+    def _palette(self):
+        """当前主题的渲染样式表（未挂载时回落默认主题）。"""
+        return get_palette(getattr(self, "app", None))
+
+    def _status_style(self, status: NodeStatus) -> str:
+        p = self._palette()
+        return {
+            "pending": p.status_pending,
+            "running": p.status_running,
+            "done": p.status_done,
+            "error": p.status_error,
+        }[status]
+
     def compose(self) -> ComposeResult:
-        yield Static(Text("(waiting for task…)", style="dim"), id="tree-content")
+        yield Static(self._waiting_text(), id="tree-content")
+
+    def _waiting_text(self) -> Text:
+        """空状态：像素小树苗 + 提示文案（主题驱动配色）。"""
+        try:
+            v = self.app.current_theme.variables
+        except Exception:
+            v = {}
+        light = v.get("logo-light", "green")
+        main = v.get("logo-main", "green")
+        trunk = v.get("logo-trunk", "green")
+        p = self._palette()
+        out = Text()
+        for row, color in [
+            ("   ▄██▄   ", light),
+            ("  ██████  ", main),
+            ("   ▀██▀   ", main),
+            ("    ██    ", trunk),
+            ("    ██    ", trunk),
+            (" ▄▄▄██▄▄▄ ", main),
+        ]:
+            out.append(row + "\n", style=color)
+        out.append("\n  (waiting for task…)\n", style=p.muted)
+        return out
 
     def on_mount(self) -> None:
         self.set_interval(0.12, self._tick_spinner)
@@ -73,9 +125,7 @@ class TreeView(Widget):
         self._root = None
         self._node_states = {}
         try:
-            self.query_one("#tree-content", Static).update(
-                Text("(waiting for task…)", style="dim")
-            )
+            self.query_one("#tree-content", Static).update(self._waiting_text())
         except Exception:
             pass
 
@@ -86,6 +136,35 @@ class TreeView(Widget):
         self._root = root
         self._node_states[()] = root
         self._refresh_display()
+
+    def load_plan(self, tree: TreeNode) -> None:
+        """一次性载入完整计划树（全部 pending），用于执行前预览。
+
+        执行阶段 NodeStatusEvent 会按 node_path 逐节点 upsert，
+        因此预览的 pending 节点会被自然“点亮”为 running/done。
+        """
+        self._root = None
+        self._node_states = {}
+        self._focus_pointer = None
+
+        def build(node: TreeNode) -> NodeState:
+            state = NodeState(
+                node_path=node.node_path,
+                description=node.description,
+                status="pending",
+                depth=node.depth,
+            )
+            self._node_states[state.node_path] = state
+            for child in node.children:
+                state.children.append(build(child))
+            return state
+
+        self._root = build(tree)
+        self._refresh_display()
+
+    def node_description(self, path: tuple[int, ...]) -> str | None:
+        node = self._node_states.get(path)
+        return node.description if node else None
 
     def upsert_node(
         self,
@@ -192,7 +271,9 @@ class TreeView(Widget):
     def _render_node(
         self, node: NodeState, out: Text, prefix: str, is_last: bool
     ) -> None:
-        icon_char, icon_style = _ICON[node.status]
+        p = self._palette()
+        icon_char = _ICON_CHAR[node.status]
+        icon_style = self._status_style(node.status)
         if node.status == "running":
             icon_char = _SPINNER_FRAMES[self._tick]
 
@@ -211,20 +292,24 @@ class TreeView(Widget):
             timing = ""
 
         if node.depth == 0:
-            out.append(focus_marker, style="yellow bold" if is_focus else "dim")
+            out.append(focus_marker, style=p.focus_marker if is_focus else p.muted)
             out.append(f"{icon_char} ", style=icon_style)
-            out.append(desc, style="bold")
-            out.append(timing, style="dim")
+            out.append(desc, style=p.muted if node.status == "pending" else p.title)
+            out.append(timing, style=p.muted)
         else:
-            out.append(prefix + connector, style="dim")
-            out.append(focus_marker, style="yellow bold" if is_focus else "dim")
+            out.append(prefix + connector, style=p.muted)
+            out.append(focus_marker, style=p.focus_marker if is_focus else p.muted)
             out.append(f"{icon_char} ", style=icon_style)
-            out.append(f"{label} · ", style="dim")
-            out.append(desc, style="bold" if is_focus else "default")
-            out.append(timing, style="dim")
+            out.append(f"{label} · ", style=p.muted)
+            if node.status == "pending":
+                desc_style = p.focus_marker if is_focus else p.muted
+            else:
+                desc_style = "bold" if is_focus else "default"
+            out.append(desc, style=desc_style)
+            out.append(timing, style=p.muted)
 
         if node.status == "error" and node.error:
-            out.append(f"  ← {node.error[:40]}", style="red")
+            out.append(f"  ← {node.error[:40]}", style=p.status_error)
 
         out.append("\n")
 

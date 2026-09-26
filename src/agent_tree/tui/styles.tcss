@@ -1,8 +1,11 @@
-/* Agent Tree TUI */
+/* Agent Tree TUI — 主题驱动样式。
+   颜色全部来自 Textual 主题变量（见 tui/themes/），
+   本文件只描述结构与语义映射，不含具体 hex。 */
 
 Screen {
     layout: vertical;
     background: $background;
+    color: $foreground;
 }
 
 #body {
@@ -20,13 +23,14 @@ Screen {
     width: 40%;
     min-width: 30;
     layout: vertical;
-    border-right: solid $primary-darken-2;
+    border-right: solid $border-subtle;
 }
 
+/* 面板标签条：统一 $surface 底 + 每面板独立强调色前景（借鉴 btop） */
 #tree-label {
     height: 1;
-    background: $primary-darken-3;
-    color: $text;
+    background: $surface;
+    color: $label-tree;
     text-style: bold;
     padding: 0 1;
 }
@@ -38,6 +42,33 @@ TreeView {
     scrollbar-gutter: stable;
 }
 
+/* 计划预览提示条：默认隐藏，进入 plan 模式时加上 .visible */
+#plan-banner {
+    display: none;
+    height: auto;
+    max-height: 3;
+    background: $panel;
+    color: $label-input;
+    text-style: bold;
+    padding: 0 1;
+}
+
+#plan-banner.visible {
+    display: block;
+}
+
+/* 输入区解析状态行 */
+#parse-status {
+    height: 1;
+    background: $panel;
+    color: $muted;
+    padding: 0 1;
+}
+
+#parse-status.warn {
+    color: $warning;
+}
+
 #right-panel {
     width: 1fr;
     layout: vertical;
@@ -46,13 +77,13 @@ TreeView {
 #focus-panel {
     height: 60%;
     layout: vertical;
-    border-bottom: solid $primary-darken-2;
+    border-bottom: solid $border-subtle;
 }
 
 #focus-label {
     height: 1;
-    background: $accent-darken-3;
-    color: $text;
+    background: $surface;
+    color: $label-focus;
     text-style: bold;
     padding: 0 1;
 }
@@ -71,8 +102,8 @@ FocusStreamView {
 
 #report-label {
     height: 1;
-    background: $success-darken-3;
-    color: $text;
+    background: $surface;
+    color: $label-report;
     text-style: bold;
     padding: 0 1;
 }
@@ -93,13 +124,13 @@ FocusStreamView {
 #input-panel {
     height: auto;
     max-height: 18;
-    border-top: solid $accent-darken-2;
+    border-top: solid $border-subtle;
 }
 
 #input-label {
     height: 1;
-    background: $accent-darken-3;
-    color: $text;
+    background: $surface;
+    color: $label-input;
     text-style: bold;
     padding: 0 1;
 }
@@ -115,9 +146,10 @@ TaskInput TextArea {
     min-height: 5;
     max-height: 13;
     border: none;
-    background: $surface;
+    background: $panel;
 }
 
 TaskInput TextArea:focus {
     border: none;
+    background: $surface;
 }

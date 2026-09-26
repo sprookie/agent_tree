@@ -1,0 +1,1537 @@
+[
+  {
+    "id": 1,
+    "tc": "ST-PARSE-01",
+    "group": "PARSE",
+    "name": "@tree标准格式",
+    "expected": "2子节点",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "root has 2 children",
+        "ok": true,
+        "detail": "got 2"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "tc": "ST-PARSE-02",
+    "group": "PARSE",
+    "name": "无标记纯文本",
+    "expected": "单节点",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "single node",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "tc": "ST-PARSE-03",
+    "group": "PARSE",
+    "name": "tab缩进",
+    "expected": "2子节点",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tab indent",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "tc": "ST-PARSE-04",
+    "group": "PARSE",
+    "name": "混合-和*标记",
+    "expected": "2子节点",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "mixed markers",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "tc": "ST-PARSE-05",
+    "group": "PARSE",
+    "name": "注释与空行",
+    "expected": "注释忽略",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "comments ignored",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "tc": "ST-PARSE-06",
+    "group": "PARSE",
+    "name": "空@tree",
+    "expected": "empty tree",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "empty tree",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "tc": "ST-PARSE-07",
+    "group": "PARSE",
+    "name": "三层嵌套",
+    "expected": "path(0,0,0)",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "3-level path",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "tc": "ST-PARSE-08",
+    "group": "PARSE",
+    "name": "4空格缩进",
+    "expected": "层级正确",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "4-space indent",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "tc": "ST-PARSE-09",
+    "group": "PARSE",
+    "name": "CRLF换行",
+    "expected": "正确拆行",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "CRLF",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "tc": "ST-PARSE-10",
+    "group": "PARSE",
+    "name": "parse_file",
+    "expected": "文件解析",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "parse_file",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "tc": "ST-PARSE-11",
+    "group": "PARSE",
+    "name": "无标记列表自动识别",
+    "expected": "source=list",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "自动识别缩进列表",
+        "ok": true,
+        "detail": "source=list"
+      },
+      {
+        "label": "root+2子节点",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "规模摘要",
+        "ok": true,
+        "detail": "2 层 · 3 节点"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "tc": "ST-PARSE-12",
+    "group": "PARSE",
+    "name": "缩进容错告警",
+    "expected": "warning产生",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "缩进不一致给出告警",
+        "ok": true,
+        "detail": "['第 4 行缩进 3 空格不是基准 2 的整数倍，已按 L1 处理']"
+      },
+      {
+        "label": "层级跳跃给出告警",
+        "ok": true,
+        "detail": "['第 4 行从 L1 直接跳到 L3，建议逐级缩进']"
+      },
+      {
+        "label": "正常缩进无告警",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "tc": "ST-PARSE-13",
+    "group": "PARSE",
+    "name": "误判防护与outline",
+    "expected": "flat/还原",
+    "passed": 4,
+    "total": 4,
+    "ok": true,
+    "checks": [
+      {
+        "label": "平铺列表不误判",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "多行散文不误判",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "outline 可还原",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "outline 可再解析",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "tc": "ST-EXEC-01",
+    "group": "EXEC",
+    "name": "全部成功",
+    "expected": "各节点done",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "all nodes done",
+        "ok": true,
+        "detail": "done=3"
+      },
+      {
+        "label": "result returned",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "tc": "ST-EXEC-02",
+    "group": "EXEC",
+    "name": "单叶执行",
+    "expected": "_run_leaf",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "single leaf returns",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "tc": "ST-EXEC-03",
+    "group": "EXEC",
+    "name": "部分失败容错",
+    "expected": "不中断",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tree not aborted",
+        "ok": true,
+        "detail": "type=str"
+      },
+      {
+        "label": "child error event emitted",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "root done event",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "tc": "ST-EXEC-04",
+    "group": "EXEC",
+    "name": "全部失败",
+    "expected": "根抛错",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "RuntimeError raised",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "all-fail message",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "tc": "ST-EXEC-05",
+    "group": "EXEC",
+    "name": "并行5兄弟",
+    "expected": "全done",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "5 parallel done",
+        "ok": true,
+        "detail": "done=6"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "tc": "ST-EXEC-06",
+    "group": "EXEC",
+    "name": "自底向上",
+    "expected": "叶先完成",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "leaf done before mid",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "tc": "ST-EXEC-07",
+    "group": "EXEC",
+    "name": "逐层摘要",
+    "expected": "有摘要输出",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "summary produced",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "tc": "ST-EXEC-08",
+    "group": "EXEC",
+    "name": "错误事件",
+    "expected": "含error信息",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "error event emitted",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "error msg in event",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "tc": "ST-EXEC-09",
+    "group": "EXEC",
+    "name": "elapsed计时",
+    "expected": "done含elapsed",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "elapsed present",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "tc": "ST-EVT-01",
+    "group": "EVT",
+    "name": "running/done事件",
+    "expected": "各节点",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "running+done per node",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "tc": "ST-EVT-02",
+    "group": "EVT",
+    "name": "error状态",
+    "expected": "is_error=True",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "error event",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "tc": "ST-EVT-03",
+    "group": "EVT",
+    "name": "Token流式",
+    "expected": "含文本",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "TokenEvent",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "tc": "ST-EVT-04",
+    "group": "EVT",
+    "name": "ToolCall",
+    "expected": "含名称参数",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "ToolCallEvent",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "tc": "ST-EVT-05",
+    "group": "EVT",
+    "name": "ToolResult成功",
+    "expected": "is_error=False",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "success is_error=False",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "tc": "ST-EVT-06",
+    "group": "EVT",
+    "name": "ToolResult错误",
+    "expected": "is_error=True",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "error is_error=True",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "tc": "ST-EVT-07",
+    "group": "EVT",
+    "name": "Thinking",
+    "expected": "含reasoning",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "ThinkingEvent",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "tc": "ST-EVT-08",
+    "group": "EVT",
+    "name": "Delegation递增",
+    "expected": "child_path(0,0)(0,1)",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "delegation increments",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 31,
+    "tc": "ST-EVT-09",
+    "group": "EVT",
+    "name": "中间层归属",
+    "expected": "token在(0,)",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "mid synthesis at (0,)",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 32,
+    "tc": "ST-EVT-10",
+    "group": "EVT",
+    "name": "node_path全携带",
+    "expected": "所有事件",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "all carry node_path",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 33,
+    "tc": "ST-ROUTER-01",
+    "group": "ROUTER",
+    "name": "per-node缓冲",
+    "expected": "独立缓冲",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "per-node buffer",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 34,
+    "tc": "ST-ROUTER-02",
+    "group": "ROUTER",
+    "name": "自动跟随",
+    "expected": "跟随running",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "auto-follow",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 35,
+    "tc": "ST-ROUTER-03",
+    "group": "ROUTER",
+    "name": "手动焦点",
+    "expected": "固定",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "manual focus",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 36,
+    "tc": "ST-ROUTER-04",
+    "group": "ROUTER",
+    "name": "手动后不跟随",
+    "expected": "固定不动",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "auto-follow off",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 37,
+    "tc": "ST-ROUTER-05",
+    "group": "ROUTER",
+    "name": "历史回放",
+    "expected": "全部事件",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "history replay",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 38,
+    "tc": "ST-ROUTER-06",
+    "group": "ROUTER",
+    "name": "容量溢出",
+    "expected": "保留最新3",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "capacity overflow",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 39,
+    "tc": "ST-ROUTER-07",
+    "group": "ROUTER",
+    "name": "listener通知",
+    "expected": "被调用",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "listener notified",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "tc": "ST-ROUTER-08",
+    "group": "ROUTER",
+    "name": "remove listener",
+    "expected": "不再通知",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "listener removed",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 41,
+    "tc": "ST-ROUTER-09",
+    "group": "ROUTER",
+    "name": "reset清空",
+    "expected": "全重置",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "reset clears",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 42,
+    "tc": "ST-ROUTER-10",
+    "group": "ROUTER",
+    "name": "put_nowait兼容",
+    "expected": "等价publish",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "put_nowait compat",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 43,
+    "tc": "ST-TV-01",
+    "group": "TREEVIEW",
+    "name": "树视图全功能",
+    "expected": "图标/焦点/统计/重置",
+    "passed": 8,
+    "total": 8,
+    "ok": true,
+    "checks": [
+      {
+        "label": "root shown",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "done icon+elapsed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "error icon+msg",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "stats",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus highlight",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus moved",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus back",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "reset",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 44,
+    "tc": "ST-FS-01",
+    "group": "FOCUS",
+    "name": "焦点流全功能",
+    "expected": "token/think/tool/deleg/done/expand/clear",
+    "passed": 9,
+    "total": 9,
+    "ok": true,
+    "checks": [
+      {
+        "label": "token concat",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "thinking collapsed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "tool call",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "tool success",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "tool error",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "delegation",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "done status",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "thinking expanded",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "cleared",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 45,
+    "tc": "ST-IN-01",
+    "group": "INPUT",
+    "name": "任务输入",
+    "expected": "placeholder/get/clear",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "placeholder loaded",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "get_text",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "cleared",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 46,
+    "tc": "ST-AD-01",
+    "group": "ADAPTER",
+    "name": "适配器全功能",
+    "expected": "路由/焦点切换/回放",
+    "passed": 4,
+    "total": 4,
+    "ok": true,
+    "checks": [
+      {
+        "label": "status→tree",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "token→focus",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "non-focus ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus switch replay",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 47,
+    "tc": "ST-APP-01",
+    "group": "APP",
+    "name": "全流程执行",
+    "expected": "树done+报告",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "3 nodes done",
+        "ok": true,
+        "detail": "done=3"
+      },
+      {
+        "label": "no errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "report has synthesis",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 48,
+    "tc": "ST-APP-02",
+    "group": "APP",
+    "name": "部分失败(fix3)",
+    "expected": "树继续",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tree not aborted",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "error in tree",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 49,
+    "tc": "ST-APP-03",
+    "group": "APP",
+    "name": "工具错误(fix2)",
+    "expected": "焦点流标红",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tool error visible",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 50,
+    "tc": "ST-APP-04",
+    "group": "APP",
+    "name": "派发路径(fix4)",
+    "expected": "递增child_path",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "two delegations",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "distinct paths",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 51,
+    "tc": "ST-APP-05",
+    "group": "APP",
+    "name": "中间层归属(fix1)",
+    "expected": "mid独立",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "mid synthesis at mid",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "root not at mid",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 52,
+    "tc": "ST-APP-06",
+    "group": "APP",
+    "name": "思考块",
+    "expected": "可折叠",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "thinking block",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 53,
+    "tc": "ST-APP-07",
+    "group": "APP",
+    "name": "5并行",
+    "expected": "全done",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "6 nodes",
+        "ok": true,
+        "detail": "total=6"
+      },
+      {
+        "label": "all done",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 54,
+    "tc": "ST-APP-08",
+    "group": "APP",
+    "name": "全部失败",
+    "expected": "根错误",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "error in report",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "error icon in tree",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 55,
+    "tc": "ST-APP-09",
+    "group": "APP",
+    "name": "ctrl+l清空",
+    "expected": "全清空",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tree reset",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus cleared",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 56,
+    "tc": "ST-APP-10",
+    "group": "APP",
+    "name": "ctrl+f跟随",
+    "expected": "翻转",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "auto-follow on",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "auto-follow off",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "auto-follow on again",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 57,
+    "tc": "ST-CLI-01",
+    "group": "CLI",
+    "name": "位置参数→CLI",
+    "expected": "_run_cli",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "CLI mode",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 58,
+    "tc": "ST-CLI-02",
+    "group": "CLI",
+    "name": "无参数→TUI",
+    "expected": "TreeApp.run",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "TUI mode",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 59,
+    "tc": "ST-CLI-03",
+    "group": "CLI",
+    "name": "--tui强制",
+    "expected": "TUI",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "force TUI",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 60,
+    "tc": "ST-CLI-04",
+    "group": "CLI",
+    "name": "--model",
+    "expected": "传入",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "model passed",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 61,
+    "tc": "ST-CLI-05",
+    "group": "CLI",
+    "name": "--leaf-model",
+    "expected": "传入",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "leaf-model passed",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 62,
+    "tc": "ST-CLI-06",
+    "group": "CLI",
+    "name": "--max-depth",
+    "expected": "传入",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "max-depth passed",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 63,
+    "tc": "ST-CLI-07",
+    "group": "CLI",
+    "name": "env覆盖",
+    "expected": "用env值",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "env override",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 64,
+    "tc": "ST-CLI-08",
+    "group": "CLI",
+    "name": "默认模型",
+    "expected": "deepseek-v4-pro",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "defaults",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 65,
+    "tc": "ST-CLI-09",
+    "group": "CLI",
+    "name": "--dry-run预览",
+    "expected": "只打印不执行",
+    "passed": 2,
+    "total": 2,
+    "ok": true,
+    "checks": [
+      {
+        "label": "打印计划树",
+        "ok": true,
+        "detail": "[plan] source=@tree marker  3 层 · 3 节点"
+      },
+      {
+        "label": "不启动执行",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 66,
+    "tc": "ST-CLI-10",
+    "group": "CLI",
+    "name": "--tree-file",
+    "expected": "文件→任务",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "从文件载入树",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 67,
+    "tc": "ST-PLAN-01",
+    "group": "PLAN",
+    "name": "提交进入计划预览",
+    "expected": "pending全树+banner",
+    "passed": 4,
+    "total": 4,
+    "ok": true,
+    "checks": [
+      {
+        "label": "进入计划模式",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "预览阶段不执行",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "全树一次载入且全pending",
+        "ok": true,
+        "detail": "total=3"
+      },
+      {
+        "label": "banner 给出确认提示",
+        "ok": true,
+        "detail": "◆ PLAN · @tree 标记 · 3 层 · 3 节点　　Enter 执行"
+      }
+    ]
+  },
+  {
+    "id": 68,
+    "tc": "ST-PLAN-02",
+    "group": "PLAN",
+    "name": "Esc返回编辑",
+    "expected": "保留输入",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "Esc 退出计划模式",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "输入文本保留",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "预览已撤下",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 69,
+    "tc": "ST-PLAN-03",
+    "group": "PLAN",
+    "name": "Enter确认执行",
+    "expected": "executor被调用",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "Enter 触发执行",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "退出计划模式",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "执行后清空输入",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 70,
+    "tc": "ST-PLAN-04",
+    "group": "PLAN",
+    "name": "D键AI拆解",
+    "expected": "单任务→树",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "普通文本为单任务",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "D 键拆解为树",
+        "ok": true,
+        "detail": "nodes=3"
+      },
+      {
+        "label": "拆解结果进入预览",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 71,
+    "tc": "ST-AG-01",
+    "group": "AGENT",
+    "name": "返回图",
+    "expected": "CompiledStateGraph",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "returns graph",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 72,
+    "tc": "ST-AG-02",
+    "group": "AGENT",
+    "name": "max_depth=0",
+    "expected": "叶图",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "depth 0 leaf",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 73,
+    "tc": "ST-AG-03",
+    "group": "AGENT",
+    "name": "max_depth=3",
+    "expected": "递归图",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "depth 3 recursive",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 74,
+    "tc": "ST-AG-04",
+    "group": "AGENT",
+    "name": "tools传入",
+    "expected": "不报错",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "tools accepted",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 75,
+    "tc": "ST-AG-05",
+    "group": "AGENT",
+    "name": "system_prompt",
+    "expected": "覆盖",
+    "passed": 1,
+    "total": 1,
+    "ok": true,
+    "checks": [
+      {
+        "label": "system_prompt override",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  }
+]
