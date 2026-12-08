@@ -18,7 +18,11 @@ Analyse the Linux kernel scheduler
       - FIFO/RR implementation\
 """
 
-_SOURCE_LABEL = {"explicit": "@tree 标记", "list": "自动识别列表", "flat": "单任务"}
+_SOURCE_LABEL = {
+    "explicit": "@tree marker",
+    "list": "auto-detected list",
+    "flat": "single task",
+}
 
 
 class TaskInput(Widget):
@@ -103,9 +107,9 @@ class TaskInput(Widget):
     def _status_text(report: ParseReport) -> str:
         label = _SOURCE_LABEL[report.source]
         if report.is_flat:
-            parts = [f"○ {label} · 未拆解", "提交后可按 D 让 AI 拆解为树"]
+            parts = [f"○ {label} · not decomposed", "press D after submit to let AI split it"]
         else:
-            parts = [f"◆ {label} · {report.summary()}", "Ctrl+Enter 预览计划"]
+            parts = [f"◆ {label} · {report.summary()}", "Ctrl+Enter preview plan"]
         for warning in report.warnings[:1]:
             parts.append(f"⚠ {warning}")
         return "　·　".join(parts)

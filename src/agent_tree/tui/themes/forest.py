@@ -11,6 +11,22 @@
 
 from textual.theme import Theme
 
+# 像素树调色板（冷调绿，与磷光主题的树色区分）
+FOREST_TREE_PALETTE: list[str] = [
+    "#000000",
+    "#0f2a1c",
+    "#16402a",
+    "#1f6a3a",
+    "#5fd68a",
+    "#113622",
+    "#185a32",
+    "#238a47",
+    "#34b060",
+    "#6fdc92",
+    "#b6f5cb",
+    "#d6ffe4",
+]
+
 FOREST = Theme(
     name="forest",
     # --- 语义角色（TEMPLATE.md §2） -------------------------------------
@@ -30,6 +46,10 @@ FOREST = Theme(
     # --- 自定义变量（styles.tcss 中以 $xxx 引用） ------------------------
     variables={
         "muted": "#6b7280",          # 弱化文本 / 时间戳
+        "bright": "#b6f5cb",         # 高亮文本（选中行 / 标题）
+        "selected": "#1a2b22",       # 选中行底色
+        "border": "#2f4a3a",         # 面板边框
+        "raised": "#1a212b",         # 抬升面板（顶栏 / 底栏）
         "running": "#2dd4bf",        # 运行中图标
         "delegation": "#2dd4bf",     # 子任务派发
         "focus-marker": "#a3e635",   # ► 焦点指针

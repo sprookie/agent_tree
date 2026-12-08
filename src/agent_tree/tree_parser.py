@@ -36,8 +36,8 @@ class ParseReport:
     def summary(self) -> str:
         """一行描述，用于状态栏 / 日志。"""
         if self.source == "flat":
-            return "单任务 · 未拆解"
-        return f"{self.max_depth + 1} 层 · {self.node_count} 节点"
+            return "single task · not decomposed"
+        return f"{self.max_depth + 1} levels · {self.node_count} nodes"
 
 
 def _measure(node: TreeNode) -> tuple[int, int]:
@@ -189,13 +189,14 @@ class TreeParser:
             # 反馈：缩进不是基准宽度的整数倍 → 层级可能不符预期
             if raw_indent and raw_indent % indent_unit != 0:
                 warnings.append(
-                    f"第 {line_no} 行缩进 {raw_indent} 空格不是基准 {indent_unit} 的整数倍，"
-                    f"已按 L{depth} 处理"
+                    f"line {line_no}: indent {raw_indent} is not a multiple of "
+                    f"{indent_unit} — treated as L{depth}"
                 )
             # 反馈：层级跳跃（常见手误）
             if depth - last_depth > 1:
                 warnings.append(
-                    f"第 {line_no} 行从 L{last_depth} 直接跳到 L{depth}，建议逐级缩进"
+                    f"line {line_no}: jumps from L{last_depth} to L{depth} — "
+                    "indent one level at a time"
                 )
             last_depth = depth
 

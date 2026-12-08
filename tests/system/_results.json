@@ -192,7 +192,7 @@
       {
         "label": "规模摘要",
         "ok": true,
-        "detail": "2 层 · 3 节点"
+        "detail": "2 levels · 3 nodes"
       }
     ]
   },
@@ -209,12 +209,12 @@
       {
         "label": "缩进不一致给出告警",
         "ok": true,
-        "detail": "['第 4 行缩进 3 空格不是基准 2 的整数倍，已按 L1 处理']"
+        "detail": "['line 4: indent 3 is not a multiple of 2 — treated as L1']"
       },
       {
         "label": "层级跳跃给出告警",
         "ok": true,
-        "detail": "['第 4 行从 L1 直接跳到 L3，建议逐级缩进']"
+        "detail": "['line 4: jumps from L1 to L3 — indent one level at a time']"
       },
       {
         "label": "正常缩进无告警",
@@ -915,8 +915,8 @@
     "group": "ADAPTER",
     "name": "适配器全功能",
     "expected": "路由/焦点切换/回放",
-    "passed": 4,
-    "total": 4,
+    "passed": 5,
+    "total": 5,
     "ok": true,
     "checks": [
       {
@@ -930,12 +930,17 @@
         "detail": ""
       },
       {
-        "label": "non-focus ignored",
+        "label": "descendant scope includes child",
         "ok": true,
         "detail": ""
       },
       {
-        "label": "focus switch replay",
+        "label": "focus switch keeps branch logs",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "sibling branch excluded",
         "ok": true,
         "detail": ""
       }
@@ -1310,7 +1315,7 @@
       {
         "label": "打印计划树",
         "ok": true,
-        "detail": "[plan] source=@tree marker  3 层 · 3 节点"
+        "detail": "[plan] source=@tree marker  3 levels · 3 nodes"
       },
       {
         "label": "不启动执行",
@@ -1364,7 +1369,7 @@
       {
         "label": "banner 给出确认提示",
         "ok": true,
-        "detail": "◆ PLAN · @tree 标记 · 3 层 · 3 节点　　Enter 执行"
+        "detail": "◆ PLAN · @tree marker · 3 levels · 3 nod"
       }
     ]
   },
@@ -1529,6 +1534,511 @@
     "checks": [
       {
         "label": "system_prompt override",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 76,
+    "tc": "ST-PX-01",
+    "group": "PIXEL",
+    "name": "像素树对拍",
+    "expected": "sha256 一致",
+    "passed": 4,
+    "total": 4,
+    "ok": true,
+    "checks": [
+      {
+        "label": "与参考实现逐像素一致",
+        "ok": true,
+        "detail": "2168291d2319d29a"
+      },
+      {
+        "label": "调色板 12 项",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "不透明像素比例合理",
+        "ok": true,
+        "detail": "7273 px"
+      },
+      {
+        "label": "随包资产与生成器一致",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 77,
+    "tc": "ST-PX-02",
+    "group": "PIXEL",
+    "name": "可复现与半块渲染",
+    "expected": "seed/校验/▀▄",
+    "passed": 5,
+    "total": 5,
+    "ok": true,
+    "checks": [
+      {
+        "label": "同 seed 可复现",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "不同 seed 不同树",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "size 校验",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "半块渲染行数",
+        "ok": true,
+        "detail": "SpritePlacement(x_offset=0, y_offset=0, width=40, height=20)"
+      },
+      {
+        "label": "使用半块字符",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 78,
+    "tc": "ST-ST-01",
+    "group": "STATE",
+    "name": "视图状态纯函数",
+    "expected": "展开/选择/焦点",
+    "passed": 8,
+    "total": 8,
+    "ok": true,
+    "checks": [
+      {
+        "label": "默认全展开",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "折叠隐藏子树",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "toggle 展开回来",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "跳到父节点",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "下移选择",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "焦点循环",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "反向焦点循环",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "子树集合",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 79,
+    "tc": "ST-LG-01",
+    "group": "LOG",
+    "name": "日志归一化",
+    "expected": "合并/作用域/过滤",
+    "passed": 8,
+    "total": 8,
+    "ok": true,
+    "checks": [
+      {
+        "label": "token 合并为一条",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "token 文本拼接",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "thinking 默认折叠",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "分支作用域",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "文本过滤",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "事件名映射",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "展开 thinking",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "环形缓冲",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 80,
+    "tc": "ST-CM-01",
+    "group": "CMD",
+    "name": "命令解析",
+    "expected": "全命令覆盖",
+    "passed": 10,
+    "total": 10,
+    "ok": true,
+    "checks": [
+      {
+        "label": "attach",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "filter",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "clear-filter",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "theme",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "focus",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "pause/resume",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "quit/help/clear",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "裸文本=任务",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "未知命令",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "缺参数",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 81,
+    "tc": "ST-MT-01",
+    "group": "METRIC",
+    "name": "会话指标",
+    "expected": "估算/格式化",
+    "passed": 8,
+    "total": 8,
+    "ok": true,
+    "checks": [
+      {
+        "label": "输出 token 估算",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "上下文占用",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "占用比例",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "费用未知不伪造",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "compact",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "clock",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "估算函数",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "重置",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 82,
+    "tc": "ST-TH-01",
+    "group": "THEME",
+    "name": "主题注册表",
+    "expected": "三主题/语义色",
+    "passed": 6,
+    "total": 6,
+    "ok": true,
+    "checks": [
+      {
+        "label": "三套主题",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "默认 phosphor",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "树调色板 12 项",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "磷光语义色",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "状态映射",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "级别映射",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 83,
+    "tc": "ST-UI-01",
+    "group": "UI",
+    "name": "新布局与键盘交互",
+    "expected": "导航/标签/hold/命令/帮助",
+    "passed": 19,
+    "total": 19,
+    "ok": true,
+    "checks": [
+      {
+        "label": "新布局组件全部挂载",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "j 下移",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "k 上移",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "h 回父节点",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "l 折叠分支",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "space 展开分支",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "Tab 切面板",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "标签 2 → logs",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "标签 3 → diff",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "标签 4 → trace",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "标签 5 → report",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "标签 1 → tree",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "Ctrl-P hold",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "hold 期间面板不更新",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "恢复后重放缓冲",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "进入命令模式",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "执行 /filter",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "帮助浮层",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "Esc 关闭帮助",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 84,
+    "tc": "ST-UI-02",
+    "group": "UI",
+    "name": "响应式断点",
+    "expected": "108/72 阈值",
+    "passed": 3,
+    "total": 3,
+    "ok": true,
+    "checks": [
+      {
+        "label": "160 宽 → 三栏",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "90 宽 → 两栏",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "60 宽 → 仅输出",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  {
+    "id": 85,
+    "tc": "ST-UI-03",
+    "group": "UI",
+    "name": "启动屏",
+    "expected": "像素树/终端/进入",
+    "passed": 6,
+    "total": 6,
+    "ok": true,
+    "checks": [
+      {
+        "label": "启动屏激活",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "含字标",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "含启动终端",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "含像素树",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "含进入提示",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "label": "Enter 进入主界面",
         "ok": true,
         "detail": ""
       }

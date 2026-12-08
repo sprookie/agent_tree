@@ -186,14 +186,14 @@ def _parse_11(c):
     r = P.parse_report("Analyse I/O subsystem\n  - core loop\n  - drivers\n")
     C(c, "自动识别缩进列表", r.source == "list", f"source={r.source}")
     C(c, "root+2子节点", r.node_count == 3 and [x.description for x in r.tree.children] == ["core loop", "drivers"])
-    C(c, "规模摘要", r.summary() == "2 层 · 3 节点", r.summary())
+    C(c, "规模摘要", r.summary() == "2 levels · 3 nodes", r.summary())
 SCENARIOS.append(Scenario("PARSE", _next(), "ST-PARSE-11", "无标记列表自动识别", "source=list", "logic", _parse_11, shot=False))
 
 def _parse_12(c):
     r = P.parse_report("@tree\nroot\n  - a\n   - b\n")
-    C(c, "缩进不一致给出告警", any("不是基准" in w for w in r.warnings), f"{r.warnings}")
+    C(c, "缩进不一致给出告警", any("not a multiple" in w for w in r.warnings), f"{r.warnings}")
     r2 = P.parse_report("@tree\nroot\n  - a\n      - deep\n")
-    C(c, "层级跳跃给出告警", any("建议逐级缩进" in w for w in r2.warnings), f"{r2.warnings}")
+    C(c, "层级跳跃给出告警", any("indent one level at a time" in w for w in r2.warnings), f"{r2.warnings}")
     r3 = P.parse_report("@tree\nroot\n  - a\n")
     C(c, "正常缩进无告警", r3.warnings == [])
 SCENARIOS.append(Scenario("PARSE", _next(), "ST-PARSE-12", "缩进容错告警", "warning产生", "logic", _parse_12, shot=False))
@@ -529,7 +529,7 @@ async def _fs(c):
         C(c, "tool call", "read_file" in txt)
         C(c, "tool success", "ok" in txt)
         C(c, "tool error", "boom" in txt)
-        C(c, "delegation", "派发" in txt and "(0, 1)" in txt)
+        C(c, "delegation", "delegate" in txt and "(0, 1)" in txt)
         C(c, "done status", "done" in txt and "2.0s" in txt)
         fs.expand_last_thinking()
         C(c, "thinking expanded", "▾" in fs.get_text())
@@ -566,14 +566,18 @@ async def _adapter(c):
         await p.pause(0.1)
         C(c, "status→tree", tv.stats()[0] >= 1)
         C(c, "token→focus", "root token" in fs.get_text())
-        r.set_focus(())  # pin focus to root, disable auto-follow
+        r.set_focus(())  # pin selection to root, disable auto-follow
         r.publish(NodeStatusEvent(node_path=(0,), status="running", description="child"))
         r.publish(TokenEvent(node_path=(0,), text="child token"))
         await p.pause(0.1)
-        C(c, "non-focus ignored", "child token" not in fs.get_text())
+        C(c, "descendant scope includes child", "child token" in fs.get_text())
         ad.set_focus((0,))
         await p.pause(0.1)
-        C(c, "focus switch replay", "child token" in fs.get_text())
+        C(c, "focus switch keeps branch logs", "child token" in fs.get_text())
+        r.publish(NodeStatusEvent(node_path=(1,), status="running", description="sibling"))
+        r.publish(TokenEvent(node_path=(1,), text="sibling token"))
+        await p.pause(0.1)
+        C(c, "sibling branch excluded", "sibling token" not in fs.get_text())
         ad.stop()
 SCENARIOS.append(Scenario("ADAPTER", _next(), "ST-AD-01", "适配器全功能", "路由/焦点切换/回放", "logic", _adapter, shot=False))
 
@@ -650,7 +654,7 @@ async def _tui_deleg(c, app, pilot):
         _unpatch(orig)
     app._adapter.set_focus((0,)); await pilot.pause(0.1)
     fs = app.query_one(FocusStreamView)
-    C(c, "two delegations", fs.get_text().count("派发到") == 2)
+    C(c, "two delegations", fs.get_text().count("delegate L2") == 2)
     C(c, "distinct paths", "(0, 0)" in fs.get_text() and "(0, 1)" in fs.get_text())
 SCENARIOS.append(Scenario("APP", _next(), "ST-APP-04", "派发路径(fix4)", "递增child_path", "tui", _tui_deleg))
 
@@ -979,6 +983,282 @@ def _ag_05(c):
     a = create_tree_agent("anthropic:claude", max_depth=2, system_prompt="custom")
     C(c, "system_prompt override", isinstance(a, CompiledStateGraph))
 SCENARIOS.append(Scenario("AGENT", _next(), "ST-AG-05", "system_prompt", "覆盖", "logic", _ag_05, shot=False))
+
+
+
+# ════════════════════════════════════════════════════════════════════════
+# ST-PIXEL  像素树（移植自 ref_tui，bit-exact）
+# ════════════════════════════════════════════════════════════════════════
+import hashlib  # noqa: E402
+from agent_tree.tui.pixel import (  # noqa: E402
+    generate_pixel_tree, get_default_sprite, sprite_to_text,
+)
+
+# 参考实现 src/pixel/tree-generator.ts（seed=7331, size=128）产物的 sha256，
+# 同时也是随包资产 assets/agent-tree-128.json 的摘要。
+REFERENCE_TREE_SHA256 = "2168291d2319d29a64f691ff7740d01ca44aa79bc9778605972d663df7fcfc70"
+
+
+def _px_01(c):
+    sp = generate_pixel_tree(size=128, seed=7331)
+    digest = hashlib.sha256(bytes(sp.pixels)).hexdigest()
+    C(c, "与参考实现逐像素一致", digest == REFERENCE_TREE_SHA256, digest[:16])
+    C(c, "调色板 12 项", len(sp.palette) == 12)
+    ratio = sp.count_opaque() / (128 * 128)
+    C(c, "不透明像素比例合理", 0.12 < ratio < 0.8, f"{sp.count_opaque()} px")
+    C(c, "随包资产与生成器一致",
+      bytes(get_default_sprite().pixels) == bytes(sp.pixels))
+SCENARIOS.append(Scenario("PIXEL", _next(), "ST-PX-01", "像素树对拍", "sha256 一致", "logic", _px_01, shot=False))
+
+
+def _px_02(c):
+    a = generate_pixel_tree(size=64, seed=20261206, density=1.12, leaf_scatter=1.4, light_direction=-1)
+    b = generate_pixel_tree(size=64, seed=20261206, density=1.12, leaf_scatter=1.4, light_direction=-1)
+    C(c, "同 seed 可复现", bytes(a.pixels) == bytes(b.pixels))
+    other = generate_pixel_tree(size=64, seed=1)
+    C(c, "不同 seed 不同树", bytes(a.pixels) != bytes(other.pixels))
+    try:
+        generate_pixel_tree(size=16)
+        ok = False
+    except ValueError:
+        ok = True
+    C(c, "size 校验", ok)
+    text, place = sprite_to_text(get_default_sprite(), 40, 20)
+    C(c, "半块渲染行数", str(text).count("\n") + 1 == place.height, f"{place}")
+    C(c, "使用半块字符", "▀" in str(text) or "▄" in str(text))
+SCENARIOS.append(Scenario("PIXEL", _next(), "ST-PX-02", "可复现与半块渲染", "seed/校验/▀▄", "logic", _px_02, shot=False))
+
+
+# ════════════════════════════════════════════════════════════════════════
+# ST-STATE / ST-LOG / ST-CMD / ST-METRIC  新增纯逻辑层
+# ════════════════════════════════════════════════════════════════════════
+from agent_tree.tui.state import (  # noqa: E402
+    UiState, cycle_focus, descendant_ids, move_selection, parent_map,
+    select_parent, toggle_selected, visible_nodes,
+)
+from agent_tree.tui.logs import LogStore  # noqa: E402
+from agent_tree.tui.commands import parse_command  # noqa: E402
+from agent_tree.tui.metrics import (  # noqa: E402
+    SessionMetrics, compact_number, estimate_tokens, format_clock,
+)
+
+
+class _N:
+    """轻量节点（TreeView.NodeState 的鸭子类型）。"""
+    def __init__(self, path, children=()):
+        self.node_path = path
+        self.children = list(children)
+        self.description = f"n{path}"
+
+
+def _st_01(c):
+    nodes = {
+        (): _N((), [_N((0,)), _N((1,))]),
+        (0,): _N((0,), [_N((0, 0))]),
+        (0, 0): _N((0, 0)),
+        (1,): _N((1,)),
+    }
+    st = UiState()
+    vis = visible_nodes(nodes, (), st.collapsed)
+    C(c, "默认全展开", [v.path for v in vis] == [(), (0,), (0, 0), (1,)])
+    st.toggle((0,))
+    vis2 = visible_nodes(nodes, (), st.collapsed)
+    C(c, "折叠隐藏子树", [v.path for v in vis2] == [(), (0,), (1,)])
+    st.selected = (0,)
+    toggle_selected(st, nodes)
+    C(c, "toggle 展开回来", (0,) not in st.collapsed)
+    st.selected = (0, 0)
+    select_parent(st, parent_map(nodes))
+    C(c, "跳到父节点", st.selected == (0,))
+    move_selection(st, visible_nodes(nodes, (), st.collapsed), 1)
+    C(c, "下移选择", st.selected == (0, 0))
+    cycle_focus(st)
+    C(c, "焦点循环", st.focus == "output")
+    cycle_focus(st, reverse=True)
+    C(c, "反向焦点循环", st.focus == "tree")
+    C(c, "子树集合", descendant_ids(nodes, (0,)) == {(0,), (0, 0)})
+SCENARIOS.append(Scenario("STATE", _next(), "ST-ST-01", "视图状态纯函数", "展开/选择/焦点", "logic", _st_01, shot=False))
+
+
+def _lg_01(c):
+    store = LogStore(clock=lambda: "14:31:00")
+    store.add_event(ThinkingEvent((), "secret"))
+    store.add_event(TokenEvent((), "Hello "))
+    store.add_event(TokenEvent((), "world"))
+    store.add_event(ToolCallEvent((0,), "read_file", "a.py", "c1"))
+    store.add_event(ToolResultEvent((0,), "c1", "12 lines", False))
+    store.add_event(DelegationEvent((), (0, 1), "sub"))
+    store.add_event(NodeStatusEvent((), "done", elapsed=2.0))
+    entries = store.all()
+    C(c, "token 合并为一条", sum(1 for e in entries if e.stream == "token") == 1)
+    C(c, "token 文本拼接", any(e.message == "Hello world" for e in entries))
+    C(c, "thinking 默认折叠", entries[0].is_thinking and not entries[0].expanded)
+    C(c, "分支作用域", len(store.entries_for((), {(0,), (0, 1)})) == len(entries))
+    C(c, "文本过滤", len(store.entries_for((0,), None, "read_file")) == 1)
+    C(c, "事件名映射", entries[2].event_name() == "tool.call"
+      and entries[3].event_name() == "tool.result")
+    store.expand_last_thinking()
+    C(c, "展开 thinking", store.all()[0].expanded)
+    small = LogStore(capacity=3, clock=lambda: "14:31:00")
+    for i in range(5):
+        small.add_event(ToolCallEvent((), f"t{i}", "", "c"))
+    C(c, "环形缓冲", len(small.all()) == 3)
+SCENARIOS.append(Scenario("LOG", _next(), "ST-LG-01", "日志归一化", "合并/作用域/过滤", "logic", _lg_01, shot=False))
+
+
+def _cm_01(c):
+    C(c, "attach", parse_command("/attach researcher").type == "attach")
+    C(c, "filter", parse_command("/filter error").argument == "error")
+    C(c, "clear-filter", parse_command("/filter").type == "clear-filter")
+    C(c, "theme", parse_command(":theme phosphor").type == "theme")
+    C(c, "focus", parse_command("/focus output").argument == "output")
+    C(c, "pause/resume",
+      parse_command("/pause").type == "pause" and parse_command("/resume").type == "resume")
+    C(c, "quit/help/clear",
+      parse_command("/q").type == "quit" and parse_command("/help").type == "help"
+      and parse_command("/clear").type == "clear")
+    C(c, "裸文本=任务", parse_command("write a report").type == "task")
+    C(c, "未知命令", parse_command("/nope").type == "unknown")
+    C(c, "缺参数", parse_command("/attach").type == "unknown"
+      and parse_command("/focus bogus").type == "unknown")
+SCENARIOS.append(Scenario("CMD", _next(), "ST-CM-01", "命令解析", "全命令覆盖", "logic", _cm_01, shot=False))
+
+
+def _mt_01(c):
+    m = SessionMetrics(context_limit=1000)
+    m.observe(TokenEvent((0,), "x" * 400))
+    m.observe(ToolCallEvent((0,), "execute", "ls", "c"))
+    C(c, "输出 token 估算", m.node((0,)).output_tokens == 100)
+    C(c, "上下文占用", m.context_used == m.node((0,)).total_tokens)
+    C(c, "占用比例", abs(m.context_ratio - m.context_used / 1000) < 1e-9)
+    C(c, "费用未知不伪造", not m.cost_known and m.node((0,)).cost_usd == 0.0)
+    C(c, "compact", compact_number(62400) == "62.4k" and compact_number(999) == "999")
+    C(c, "clock", format_clock(1122) == "18:42" and format_clock(9) == "00:09")
+    C(c, "估算函数", estimate_tokens("abcd" * 10) == 10)
+    m.restart()
+    C(c, "重置", m.context_used == 0)
+SCENARIOS.append(Scenario("METRIC", _next(), "ST-MT-01", "会话指标", "估算/格式化", "logic", _mt_01, shot=False))
+
+
+def _th_01(c):
+    from agent_tree.tui.themes import (
+        DEFAULT_THEME, TREE_PALETTES, _PALETTES, available_themes,
+    )
+    C(c, "三套主题", set(available_themes()) == {"phosphor", "high-contrast", "forest"})
+    C(c, "默认 phosphor", DEFAULT_THEME == "phosphor")
+    C(c, "树调色板 12 项", all(len(v) == 12 for v in TREE_PALETTES.values()))
+    p = _PALETTES["phosphor"]
+    C(c, "磷光语义色", p.primary == "#53d769" and p.background == "#050807")
+    C(c, "状态映射", p.status("running") and p.status("error") == p.status_error)
+    C(c, "级别映射", p.level("error") == p.error and p.level("think") == p.primary)
+SCENARIOS.append(Scenario("THEME", _next(), "ST-TH-01", "主题注册表", "三主题/语义色", "logic", _th_01, shot=False))
+
+
+# ════════════════════════════════════════════════════════════════════════
+# ST-UI  新布局与键盘交互
+# ════════════════════════════════════════════════════════════════════════
+from agent_tree.tui.help_overlay import HelpScreen  # noqa: E402
+
+
+async def _ui_01(c, app, pilot):
+    from agent_tree.tui.widgets import (
+        CommandBar, DiffView, InspectorView, StatusFooter, TopBar, TraceView,
+    )
+    widgets = (TopBar, TreeView, FocusStreamView, InspectorView, CommandBar,
+               StatusFooter, DiffView, TraceView)
+    C(c, "新布局组件全部挂载",
+      all(app.query_one(w) is not None for w in widgets))
+
+    tv = app.query_one(TreeView)
+    tv.init_tree("root")
+    r = app._router
+    r.publish(NodeStatusEvent((), "running", "root"))
+    r.publish(NodeStatusEvent((0,), "running", "A"))
+    r.publish(NodeStatusEvent((0, 0), "running", "A1"))
+    r.publish(NodeStatusEvent((1,), "running", "B"))
+    await pilot.pause(0.1)
+    tv.set_focus_pointer(())
+    tv.focus()
+    await pilot.pause(0.05)
+
+    await pilot.press("j"); await pilot.pause(0.05)
+    C(c, "j 下移", tv.get_focus_pointer() == (0,))
+    await pilot.press("k"); await pilot.pause(0.05)
+    C(c, "k 上移", tv.get_focus_pointer() == ())
+    await pilot.press("j"); await pilot.press("h"); await pilot.pause(0.05)
+    C(c, "h 回父节点", tv.get_focus_pointer() == ())
+    await pilot.press("j"); await pilot.press("l"); await pilot.pause(0.05)
+    C(c, "l 折叠分支", (0,) in app._ui.collapsed)
+    await pilot.press("space"); await pilot.pause(0.05)
+    C(c, "space 展开分支", (0,) not in app._ui.collapsed)
+    await pilot.press("tab"); await pilot.pause(0.05)
+    C(c, "Tab 切面板", app._ui.focus == "output")
+
+    await pilot.press("2"); await pilot.pause(0.05)
+    C(c, "标签 2 → logs", app._ui.tab == "logs")
+    await pilot.press("3"); await pilot.pause(0.05)
+    C(c, "标签 3 → diff", app._ui.tab == "diff")
+    await pilot.press("4"); await pilot.pause(0.05)
+    C(c, "标签 4 → trace", app._ui.tab == "trace")
+    await pilot.press("5"); await pilot.pause(0.05)
+    C(c, "标签 5 → report", app._ui.tab == "report")
+    await pilot.press("1"); await pilot.pause(0.05)
+    C(c, "标签 1 → tree", app._ui.tab == "tree")
+
+    await pilot.press("ctrl+p"); await pilot.pause(0.05)
+    C(c, "Ctrl-P hold", app._ui.paused is True)
+    before = len(app._logs.all())
+    r.publish(TokenEvent((0,), "while held"))
+    await pilot.pause(0.1)
+    C(c, "hold 期间面板不更新", len(app._logs.all()) == before)
+    await pilot.press("ctrl+p"); await pilot.pause(0.2)
+    C(c, "恢复后重放缓冲",
+      "while held" in app.query_one(FocusStreamView).get_text())
+
+    await pilot.press("slash"); await pilot.pause(0.05)
+    C(c, "进入命令模式", app._ui.command_mode is True)
+    for ch in ("f", "i", "l", "t", "e", "r", "space", "t", "o", "o", "l"):
+        await pilot.press(ch)
+    await pilot.press("enter"); await pilot.pause(0.1)
+    C(c, "执行 /filter", app._ui.log_filter == "tool" and app._ui.command_mode is False)
+
+    await pilot.press("question_mark"); await pilot.pause(0.1)
+    C(c, "帮助浮层", isinstance(app.screen, HelpScreen))
+    await pilot.press("escape"); await pilot.pause(0.1)
+    C(c, "Esc 关闭帮助", not isinstance(app.screen, HelpScreen))
+SCENARIOS.append(Scenario("UI", _next(), "ST-UI-01", "新布局与键盘交互", "导航/标签/hold/命令/帮助", "tui", _ui_01))
+
+
+async def _ui_02(c, app, pilot):
+    def visible(selector: str) -> bool:
+        return app.query_one(selector).styles.display != "none"
+
+    await pilot.resize_terminal(160, 48); await pilot.pause(0.15)
+    C(c, "160 宽 → 三栏", visible("#tree-col") and visible("#inspector-col"))
+    await pilot.resize_terminal(90, 40); await pilot.pause(0.15)
+    C(c, "90 宽 → 两栏", visible("#tree-col") and not visible("#inspector-col"))
+    await pilot.resize_terminal(60, 30); await pilot.pause(0.15)
+    C(c, "60 宽 → 仅输出", not visible("#tree-col"))
+    await pilot.resize_terminal(130, 44); await pilot.pause(0.1)
+SCENARIOS.append(Scenario("UI", _next(), "ST-UI-02", "响应式断点", "108/72 阈值", "tui", _ui_02, shot=False))
+
+
+async def _boot_01(c, app, pilot):
+    from textual.widgets import Static
+    from agent_tree.tui.boot import BootScreen
+
+    app.push_screen(BootScreen(model="openai:m", leaf_model="openai:l",
+                              max_depth=3, version="0.1.0", auto_dismiss=None))
+    await pilot.pause(0.25)
+    C(c, "启动屏激活", isinstance(app.screen, BootScreen))
+    text = str(app.screen.query_one("#boot-content", Static).content)
+    C(c, "含字标", "AGENT TREE" in text)
+    C(c, "含启动终端", "TERMINAL" in text)
+    C(c, "含像素树", "▀" in text or "▄" in text)
+    C(c, "含进入提示", "Press ENTER" in text)
+    await pilot.press("enter"); await pilot.pause(0.15)
+    C(c, "Enter 进入主界面", not isinstance(app.screen, BootScreen))
+SCENARIOS.append(Scenario("UI", _next(), "ST-UI-03", "启动屏", "像素树/终端/进入", "tui", _boot_01))
 
 
 # ════════════════════════════════════════════════════════════════════════

@@ -10,7 +10,7 @@ def test_report_flat_source():
     assert report.is_flat
     assert report.node_count == 1
     assert report.max_depth == 0
-    assert report.summary() == "单任务 · 未拆解"
+    assert report.summary() == "single task · not decomposed"
 
 
 def test_report_explicit_source_and_size():
@@ -18,7 +18,7 @@ def test_report_explicit_source_and_size():
     assert report.source == "explicit"
     assert report.node_count == 4
     assert report.max_depth == 2
-    assert report.summary() == "3 层 · 4 节点"
+    assert report.summary() == "3 levels · 4 nodes"
     assert report.warnings == []
 
 
@@ -42,12 +42,12 @@ def test_multi_line_prose_stays_flat():
 
 def test_odd_indent_produces_warning():
     report = TreeParser().parse_report("@tree\nroot\n  - a\n   - b\n")
-    assert any("不是基准" in w for w in report.warnings)
+    assert any("not a multiple" in w for w in report.warnings)
 
 
 def test_level_jump_produces_warning():
     report = TreeParser().parse_report("@tree\nroot\n  - a\n      - deep\n")
-    assert any("建议逐级缩进" in w for w in report.warnings)
+    assert any("indent one level at a time" in w for w in report.warnings)
 
 
 def test_no_warning_for_consistent_four_space_indent():

@@ -20,6 +20,8 @@ class EventRouter:
         self._buffers: dict[tuple[int, ...], deque[StreamEvent]] = defaultdict(
             lambda: deque(maxlen=capacity)
         )
+        # 全局顺序缓冲：暂停（hold）后据此重放，恢复真实顺序
+        self._all: deque[StreamEvent] = deque(maxlen=capacity)
         self._focus: tuple[int, ...] = ()
         self._auto_follow: bool = True
         self._listeners: list[Callable[[StreamEvent], None]] = []
@@ -27,6 +29,7 @@ class EventRouter:
     def publish(self, event: StreamEvent) -> None:
         """Buffer event per-node, update focus if auto-following, notify listeners."""
         self._buffers[event.node_path].append(event)
+        self._all.append(event)
         if (
             self._auto_follow
             and isinstance(event, NodeStatusEvent)
@@ -64,6 +67,10 @@ class EventRouter:
         """Return a snapshot of the current focus node's events."""
         return list(self._buffers.get(self._focus, ()))
 
+    def all_events(self) -> list[StreamEvent]:
+        """全局顺序的全部缓冲事件（暂停后重放用）。"""
+        return list(self._all)
+
     def add_listener(self, cb: Callable[[StreamEvent], None]) -> None:
         self._listeners.append(cb)
 
@@ -76,5 +83,6 @@ class EventRouter:
     def reset(self) -> None:
         """Clear all buffers and reset focus to defaults."""
         self._buffers.clear()
+        self._all.clear()
         self._focus = ()
         self._auto_follow = True

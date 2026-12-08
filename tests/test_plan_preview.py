@@ -38,7 +38,7 @@ async def test_submit_enters_plan_preview_without_executing():
         assert all(n.status == "pending" for n in tv._node_states.values())
         # banner 与报告面板给出计划信息
         banner = str(app.query_one("#plan-banner", Static).content)
-        assert "PLAN" in banner and "3 节点" in banner
+        assert "PLAN" in banner and "3 nodes" in banner
         assert app._plan_report is not None and app._plan_report.source == "explicit"
 
         await pilot.press("ctrl+q")
@@ -102,7 +102,7 @@ async def test_plain_text_plan_is_flat_and_offers_ai_split():
 
         assert app._plan_report is not None and app._plan_report.is_flat
         banner = str(app.query_one("#plan-banner", Static).content)
-        assert "AI 拆解" in banner
+        assert "AI" in banner and "split" in banner
         await pilot.press("ctrl+q")
 
 
@@ -138,8 +138,8 @@ async def test_input_status_line_reports_parse(monkeypatch):
         _load(app, "@tree\nroot\n  - a\n    - a1\n")
         await pilot.pause(0.1)
         summary = ti.parse_summary()
-        assert "3 层" in summary and "3 节点" in summary
-        assert "预览计划" in summary
+        assert "3 levels" in summary and "3 nodes" in summary
+        assert "preview plan" in summary
 
         _load(app, "@tree\nroot\n  - a\n   - b\n")
         await pilot.pause(0.1)
