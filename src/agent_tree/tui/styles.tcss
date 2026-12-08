@@ -1,8 +1,16 @@
-/* Agent Tree TUI */
+/* Agent Tree TUI — 主题驱动样式（磷光生长终端布局）。
+   颜色全部来自 Textual 主题变量（见 tui/themes/），
+   本文件只描述结构与语义映射，不含具体 hex。
+
+   布局（自上而下）：
+     TopBar(5) → #panes(1fr) → #task-panel(auto) → CommandBar(3) → StatusFooter(2)
+   #panes 内：#tree-col | #output-col | #inspector-col（由 app 按宽度断点显隐）
+*/
 
 Screen {
     layout: vertical;
     background: $background;
+    color: $foreground;
 }
 
 #body {
@@ -10,88 +18,115 @@ Screen {
     layout: vertical;
 }
 
-/* ── Main area: tree (left) + output (right) ── */
-#main-panels {
+/* ── 三栏主区 ─────────────────────────────────────────────── */
+#panes {
     height: 1fr;
     layout: horizontal;
 }
 
-#tree-panel {
-    width: 40%;
-    min-width: 30;
+#tree-col {
+    width: 29%;
+    min-width: 26;
     layout: vertical;
-    border-right: solid $primary-darken-2;
 }
 
-#tree-label {
-    height: 1;
-    background: $primary-darken-3;
-    color: $text;
-    text-style: bold;
-    padding: 0 1;
-}
-
-TreeView {
-    height: 1fr;
-    padding: 0 1;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-}
-
-#output-panel {
+#output-col {
     width: 1fr;
     layout: vertical;
 }
 
-#output-label {
-    height: 1;
-    background: $success-darken-3;
-    color: $text;
+#inspector-col {
+    width: 25%;
+    min-width: 24;
+    layout: vertical;
+}
+
+#tree-col > TreeView,
+#output-col > FocusStreamView,
+#inspector-col > InspectorView,
+#output-col > DiffView,
+#output-col > TraceView,
+#output-col > #report-pane {
+    height: 1fr;
+}
+
+/* 标签页：默认只显示三栏；其余面板由 app 切换 .active */
+#report-pane,
+DiffView,
+TraceView {
+    display: none;
+    height: 1fr;
+}
+
+#report-pane.active,
+DiffView.active,
+TraceView.active {
+    display: block;
+}
+
+#report-pane {
+    border: solid $border;
+    padding: 0 1;
+    overflow-y: auto;
+}
+
+/* ── 计划预览提示条：默认隐藏，进入 plan 模式时加上 .visible ── */
+#plan-banner {
+    display: none;
+    height: auto;
+    max-height: 4;
+    background: $selected;
+    color: $bright;
     text-style: bold;
     padding: 0 1;
 }
 
-#output-scroll {
-    height: 1fr;
-    padding: 0 1;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
+#plan-banner.visible {
+    display: block;
 }
 
-#output-content {
+/* ── 任务输入区 ─────────────────────────────────────────────── */
+#task-panel {
     height: auto;
-    padding: 1 0;
+    max-height: 12;
+    border-top: solid $border;
 }
 
-/* ── Input panel ── */
-#input-panel {
-    height: auto;
-    max-height: 18;
-    border-top: solid $accent-darken-2;
-}
-
-#input-label {
+#task-label {
     height: 1;
-    background: $accent-darken-3;
-    color: $text;
+    background: $surface;
+    color: $label-input;
     text-style: bold;
     padding: 0 1;
 }
 
 TaskInput {
     height: auto;
-    min-height: 6;
-    max-height: 15;
+    min-height: 4;
+    max-height: 10;
 }
 
 TaskInput TextArea {
     height: auto;
-    min-height: 5;
-    max-height: 13;
+    min-height: 3;
+    max-height: 8;
     border: none;
-    background: $surface;
+    background: $panel;
 }
 
 TaskInput TextArea:focus {
     border: none;
+    background: $surface;
+}
+
+/* 输入区解析状态行 */
+#parse-status {
+    height: 1;
+    background: $panel;
+    color: $muted;
+    padding: 0 1;
+}
+
+#parse-status.warn {
+    color: $warning;
 }

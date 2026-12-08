@@ -1,17 +1,25 @@
-"""Demo script: run a 3-level tree agent on a sample task."""
+"""Demo script: run a tree agent with streaming event observability."""
 
 from __future__ import annotations
 
 import asyncio
 import os
-from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
 load_dotenv(find_dotenv(usecwd=True), override=False)
 
 from agent_tree import TreeExecutor, TreeParser
-from agent_tree.tree_executor import NodeEvent
+from agent_tree.events import (
+    DelegationEvent,
+    NodeStatusEvent,
+    StreamEvent,
+    ThinkingEvent,
+    TokenEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
+from agent_tree.tui.router import EventRouter
 
 
 SAMPLE_TASK = """@tree
@@ -31,6 +39,25 @@ MODEL = os.environ.get("AGENT_TREE_MODEL", "openai:deepseek-v4-pro")
 MAX_DEPTH = int(os.environ.get("AGENT_TREE_MAX_DEPTH", "3"))
 
 
+def _format_event(ev: StreamEvent) -> str | None:
+    path = ".".join(str(i) for i in ev.node_path) or "root"
+    if isinstance(ev, NodeStatusEvent):
+        icon = {"running": "◷", "done": "✓", "error": "✗", "pending": "○"}[ev.status]
+        elapsed = f" ({ev.elapsed:.1f}s)" if ev.elapsed else ""
+        return f"  {icon} [{path}] {ev.description[:60]}{elapsed}"
+    if isinstance(ev, TokenEvent):
+        return f"    tok[{path}]: {ev.text[:50]!r}"
+    if isinstance(ev, ToolCallEvent):
+        return f"    → [{path}] {ev.tool_name}({ev.args_preview[:40]})"
+    if isinstance(ev, ToolResultEvent):
+        return f"    ← [{path}] {ev.result_preview[:40]}"
+    if isinstance(ev, ThinkingEvent):
+        return f"    (thinking[{path}]: {ev.text[:40]}...)"
+    if isinstance(ev, DelegationEvent):
+        return f"    → [{path}] delegate to {ev.child_path}: {ev.description[:40]}"
+    return None
+
+
 async def main():
     print(f"model: {MODEL}  max_depth: {MAX_DEPTH}")
     print()
@@ -38,27 +65,11 @@ async def main():
     parser = TreeParser()
     tree = parser.parse(SAMPLE_TASK)
 
-    queue: asyncio.Queue[NodeEvent] = asyncio.Queue()
+    router = EventRouter()
+    router.add_listener(lambda ev: (lambda s: print(s) if s else None)(_format_event(ev)))
 
-    async def log_events():
-        while True:
-            event: NodeEvent = await queue.get()
-            path = ".".join(str(i) for i in event.node_path) or "root"
-            icon = {"running": "◷", "done": "✓", "error": "✗", "pending": "○"}[event.status]
-            elapsed = f" ({event.elapsed:.1f}s)" if event.elapsed else ""
-            print(f"  {icon} [{path}] {event.description[:60]}{elapsed}")
-
-    log_task = asyncio.create_task(log_events())
-
-    executor = TreeExecutor(MODEL, max_depth=MAX_DEPTH, event_queue=queue)
+    executor = TreeExecutor(MODEL, max_depth=MAX_DEPTH, event_queue=router)
     result = await executor.execute(tree)
-
-    log_task.cancel()
-    # flush remaining events
-    while not queue.empty():
-        evt = queue.get_nowait()
-        path = ".".join(str(i) for i in evt.node_path) or "root"
-        print(f"  {evt.status} [{path}] {evt.description[:60]}")
 
     print()
     print("=" * 70)

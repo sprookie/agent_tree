@@ -29,7 +29,7 @@ async def test_executor_emits_events():
     async def fake_run_leaf(node, remaining_depth):
         return f"result for {node.description}"
 
-    async def fake_summarize(task, results):
+    async def fake_summarize(task, results, node_path=()):
         return f"summary of: {', '.join(results)}"
 
     executor._run_leaf = fake_run_leaf
